@@ -1,7 +1,8 @@
 # ST-Charta（ST-素笺）
 
-一个纯前端扩展，整理酒馆的「用户设定管理」（Persona Management）面板。
+一个纯前端扩展，整理酒馆的「用户设定管理」（Persona Management）面板，并按同样的行式风格整理「角色管理」（Character Management）列表。
 
+- **角色管理**：开启设置里的「角色界面整理」后，角色列表变成头像 / 名字 / 标签 / 四个操作图标的行式列表；文件夹行隐藏，群组行保留原生行为，筛选、搜索、排序、分页仍走酒馆原生。
 - **桌面端**：保持原版左右并排（左列表 / 右编辑），只把左侧列表换成带文件夹和星标的自建列表。
 - **移动端 / 窄屏（≤1000px，纯触摸设备放宽到 1200px）**：拆成两个独立全屏视图。默认只显示「列表」；点人设行只切换身份，`⋯ → 进入编辑` 才进入编辑视图（列表完全隐藏，顶部有「返回列表」）。不再是一条长页面里上下堆叠。
 - **文件夹**：单层，一个人设只属于一个文件夹；不属于任何文件夹的进「未分组」。
@@ -50,6 +51,32 @@ public/scripts/extensions/third-party/ST-Charta/
 
 原生右列整块保留，所有按钮、下拉、文本框、「更多…」都与原版完全一致，只是重新排了位置：顶部返回条 → 「当前人设」+ 名字胶囊 → 图标行 → 描述 → Token → 插入位置 → 链接 → 全局设置。改名字/改标题用这里的原生铅笔按钮。
 
+### 设置
+
+点左上角「用户设定管理」这六个字（末尾有一个小齿轮）打开设置面板。三个开关互相独立，改动后立即写入 `extension_settings` 并立即生效：
+
+| 开关 | 配置键 | 默认值 |
+| --- | --- | --- |
+| 用户界面整理 | `userOrganizerEnabled` | 开 |
+| 角色界面整理 | `charOrganizerEnabled` | 关 |
+| 键盘辅助 | `keyboardHelperEnabled` | 开 |
+
+### 角色界面整理
+
+开启「角色界面整理」后，角色管理列表换成行式：
+
+- 顶部去掉原生的「锁定 / 列表 / 热换 / 当前角色」区，左上角显示「角色设定管理」；这个标题本身可以点击，用于从编辑页返回列表。
+- 每行：头像 → 名字 → 标签（保留原生标签颜色，最多显示 2 个，其余收进 `+N`）→ `★` / `⇄` / 世界书 / `⋯`。右侧四个按钮固定宽度，不会被标签挤掉；窄屏下名字和标签在文字列内分两行，保证「2 个标签 + `+N`」和四个按钮都能显示。
+- 当前选中的角色（或群组）卡片在当前页内置顶；切换后置顶位置跟着更新。
+- 点行本身：进入该角色的编辑页，但**不切换当前对话**。编辑页保留原生控件；原生编辑模式会隐藏名字输入，这里在顶部补一行只读角色名。
+- `⇄`：直接调用原生切换角色，不二次确认；切换完自动回到列表，不会停在编辑页。列表高亮跟随。
+- `★`：切换酒馆原生「收藏（Favorites）」，会参与原生收藏筛选 / 排序，并在当前页内置顶。
+- 世界书图标：打开自建的两段式浮层（主要世界书单选，附加世界书多选），不再使用原生的大段说明；主要世界书写入角色 `data.extensions.world`，附加世界书写入原生 `world_info.charLore`。
+- `⋯`：重命名 / 复制一份 / 单独导出（PNG、JSON）/ 删除。删除是最后一条红色项，点后走原生确认弹窗，可勾选是否同时删除聊天记录。
+- 文件夹行不显示，也不提供新建 / 移动文件夹入口；文件夹数据本身不动。群组行保留原生样式与行为。
+- 标签筛选、搜索、排序、分页仍用原生逻辑，但布局重整：收藏 / 文件夹 / 清除筛选按钮去掉；群组筛选、管理标签、显示标签三个控制移到第一行，并缩短 A-Z 下拉；第二行只保留标签筛选。
+- 群组筛选和标签筛选改成两段：点一下选中，再点一下取消，不再进入排除状态。
+
 ---
 
 ## 存储结构
@@ -65,7 +92,10 @@ public/scripts/extensions/third-party/ST-Charta/
   "collapsed": { "star": true, "none": false, "f_xxx": true },
   "grid": false,
   "sort": "asc",
-  "current": "1730000000000-名字.png"
+  "current": "1730000000000-名字.png",
+  "userOrganizerEnabled": true,
+  "charOrganizerEnabled": false,
+  "keyboardHelperEnabled": true
 }
 ```
 
@@ -122,12 +152,12 @@ public/scripts/extensions/third-party/ST-Charta/
 - 窄屏两屏模式由 JS 判定后给 `<body>` 打 `.charta-narrow`，且**显隐直接写成内联 `!important`**，不依赖样式表是否命中或被缓存；两列在窄屏下都是 `position: absolute; inset: 0`，谁显示谁铺满，不参与 flex 宽度计算。
 - 判定阈值：视口 ≤1000px，或触摸设备（`coarse` / `maxTouchPoints > 0`）≤1400px，避免手机布局视口被算大后两屏模式不触发。
 - 下拉菜单挂在抽屉内部（`.openDrawer` 的后代），并在自身 `touchstart` / `mousedown` 上阻止冒泡。酒馆在 `<html>` 上监听这两个事件，点到抽屉之外就会把整个抽屉收起——菜单若挂在 `body`，点菜单项会被当成「点了外面」，抽屉先收起来、事件才迟到。
-- 标题右侧有一个很淡的版本标签：`v1.1.7 · 双屏` / `v1.1.7 · 单页`。悬停能看到当前判定用的宽度、`coarse`、`touch` 值，用来确认手机加载到的是哪一版、走的是哪套布局。
+- 标题右侧有一个很淡的版本标签：`v1.3.0 · 双屏` / `v1.3.0 · 单页`。悬停能看到当前判定用的宽度、`coarse`、`touch` 值，用来确认手机加载到的是哪一版、走的是哪套布局。
 - 原生编辑区只在 `#your_name`、`#persona_connections_list`、`#persona_connections_info_block`、`#persona_connections_buttons` 这几个局部节点上挂 `MutationObserver`，不监听 `body` / 文档，也不监听自己渲染的列表，因此不会出现「观察 → 刷新 → 再触发观察」的死循环。
 - 列表重绘会保存并恢复滚动位置；搜索 / 排序才主动回到顶部。移动端打开系统相册选择头像期间会暂停列表重绘，避免浏览器把相册取消。
 - 启动先探测 `#persona-management-block`、`.persona_management_left_column`、`.persona_management_right_column`、`#user_avatar_block`；任一缺失就**完全不接管**，控制台警告，原生面板照旧可用。
 - 所有样式以 `body.charta-on` 作用域，脚本没跑起来时不会隐藏任何原生元素。
-- 依赖的外部接口仅：`SillyTavern.getContext()`（`extensionSettings`、`saveSettingsDebounced`、`getRequestHeaders`、`powerUserSettings`、`eventSource`、`executeSlashCommandsWithOptions`、`callGenericPopup`、`getThumbnailUrl`、`accountStorage`）与 `POST /api/avatars/get`。
+- 依赖的外部接口：`SillyTavern.getContext()`（`extensionSettings`、`saveSettingsDebounced`、`getRequestHeaders`、`powerUserSettings`、`eventSource`、`executeSlashCommandsWithOptions`、`callGenericPopup`、`getThumbnailUrl`、`accountStorage`、`writeExtensionField`、`selectCharacterById`）、`POST /api/avatars/get`、`POST /api/characters/{rename,delete,export,merge-attributes}`，以及角色整理用到的原生模块 `/script.js`、`/scripts/world-info.js`、`/scripts/tags.js`、`/scripts/group-chats.js`。
 
 ## 已知边界
 
@@ -138,6 +168,11 @@ public/scripts/extensions/third-party/ST-Charta/
 5. **角色改名 / 连接**：角色改名后，本扩展会把所有人设里指向旧头像的连接改到新头像；打开面板时也会清理已删除角色 / 群组的失效连接。原生右列改描述、名字、标题、默认 / 角色 / 聊天连接后，列表会自动刷新，不用按 F5。
 6. 依赖原生 `#user_avatar_block .avatar-container` 的点击委托；若酒馆未来改成其它选中入口，会自动走 slash 命令回退，但会多一次 toast。
 7. 移动端键盘辅助只覆盖两条原生自动聚焦路径（聊天加载后的 `#send_textarea`、聊天管理界面的 `#select_chat_search`）；其他脚本主动调用 `focus()` 的场景不在拦截范围内。
+8. **角色列表仍用原生分页**：行式列表只改原生角色卡片的呈现，标签筛选 / 搜索 / 排序 / 分页仍用原生逻辑；标签和群组筛选改成两段点击，文件夹行隐藏，但群组行保留原生样式与点击行为。
+9. **角色星标 / 当前角色置顶**：`★` 写入 `data.extensions.fav`；当前角色（或当前群组）和星标行都只在**当前页内**用 CSS 提到最前，不改变原生排序与分页数据。跨页时仍受原生分页影响。
+10. **角色顶部区域被替换**：开启后原生「锁定 / 列表 / 热换 / 当前角色」区隐藏，换成可点击的「角色设定管理」标题（点击返回列表）；锁定与热换入口暂时不可见（数据不动）。
+11. **预览编辑保留原生控件**：点非当前角色时不会切换当前对话，编辑页里的删除 / 导出 / 复制 / 重命名 / 人设连接 / 媒体覆盖 / 标签增删 / 「更多…」都按原生逻辑显示；顶部只补一行只读角色名，不再插入说明条。
+12. 世界书图标使用自建浮层；原生「Link to World Info」大弹窗没有被修改，编辑页里的原生世界书按钮仍是原样。
 
 ## 性能
 

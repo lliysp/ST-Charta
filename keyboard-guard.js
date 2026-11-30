@@ -13,6 +13,19 @@
 const LOG = '[ST-Charta:keyboard-guard]';
 const INSTALLED = Symbol.for('st-charta.keyboard-guard.installed');
 
+let isEnabled = true;
+let disarmActive = null;
+
+/**
+ * 用户设置里的「键盘辅助」开关。关闭时取消当前观察窗口；
+ * 监听器保留但全部短路，重新打开后下一次 CHAT_LOADED 继续工作。
+ * @param {boolean} value
+ */
+export function setEnabled(value) {
+    isEnabled = value === true;
+    if (!isEnabled) disarmActive?.();
+}
+
 const OBSERVE_MS = 1200;
 const SEND_TEXTAREA = '#send_textarea';
 const FOCUS_KEEPING = '#send_but, #option_regenerate, #option_continue, #mes_continue, #mes_impersonate';
@@ -76,7 +89,10 @@ export function install() {
         active = null;
     }
 
+    disarmActive = disarm;
+
     function arm() {
+        if (!isEnabled) return;
         disarm();
 
         const textarea = document.querySelector(SEND_TEXTAREA);
@@ -133,6 +149,7 @@ export function install() {
      * @param {Event} event
      */
     function onSearchPointerDown(event) {
+        if (!isEnabled) return;
         const target = event.target;
         if (!(target instanceof Element)) return;
         if (!target.closest(SEARCH_INPUT)) return;
@@ -151,6 +168,7 @@ export function install() {
      * @param {MouseEvent} event
      */
     function onSearchClick(event) {
+        if (!isEnabled) return;
         const target = event.target;
         if (!(target instanceof Element)) return;
 
@@ -208,7 +226,7 @@ export function install() {
 
     // 只记录“用户主动输入”的证据；不 preventDefault，不改变焦点。
     const pointerIntent = (event) => {
-        if (!active) return;
+        if (!isEnabled || !active) return;
         const target = event.target;
         if (!(target instanceof Element)) return;
 
@@ -219,7 +237,7 @@ export function install() {
 
     // 键盘/输入法说明用户正在操作，直接取消本次抑制。
     const typingIntent = () => {
-        if (active) markIntent();
+        if (isEnabled && active) markIntent();
     };
 
     document.addEventListener('pointerdown', pointerIntent, true);

@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.1.7';
+    const VERSION = '1.3.0';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -103,10 +103,18 @@
             grid: false,
             sort: 'asc',
             current: '',
+            // 三个功能开关互相独立；后续功能只读取自己的键，不要互相覆盖。
+            userOrganizerEnabled: true,
+            charOrganizerEnabled: false,
+            keyboardHelperEnabled: true,
         };
     }
 
     let settings = defaults();
+
+    function readFlag(raw, key, fallback) {
+        return typeof raw[key] === 'boolean' ? raw[key] : fallback;
+    }
 
     function loadSettings() {
         const ctx = getCtx();
@@ -153,6 +161,11 @@
         base.sort = raw.sort === 'desc' ? 'desc' : 'asc';
         base.current = typeof raw.current === 'string' ? raw.current : '';
 
+        // 旧存档没有这三个键时回落到默认值：用户 / 键盘开，角色关。
+        base.userOrganizerEnabled = readFlag(raw, 'userOrganizerEnabled', true);
+        base.charOrganizerEnabled = readFlag(raw, 'charOrganizerEnabled', false);
+        base.keyboardHelperEnabled = readFlag(raw, 'keyboardHelperEnabled', true);
+
         settings = base;
         if (store) store[EXT_ID] = settings;
     }
@@ -184,6 +197,7 @@
     };
 
     let bound = false;
+    let userTitleOriginal = '';
     // reload（重新拉头像列表）和 repaint（只重读本地元数据）分开排队：
     // 否则后到的 repaint 会把还没执行的 reload 取消掉。
     let reloadQueued = 0;
@@ -386,6 +400,10 @@
     }
 
     async function reload(delay = 60) {
+        if (settings.userOrganizerEnabled !== true) {
+            clearTimeout(reloadQueued);
+            return;
+        }
         clearTimeout(reloadQueued);
         reloadQueued = setTimeout(async () => {
             if (refreshPaused()) return;
@@ -402,6 +420,10 @@
     }
 
     function repaint(delay = 120) {
+        if (settings.userOrganizerEnabled !== true) {
+            clearTimeout(repaintQueued);
+            return;
+        }
         clearTimeout(repaintQueued);
         repaintQueued = setTimeout(() => {
             if (refreshPaused()) return;
@@ -965,6 +987,7 @@
                 menu.appendChild(el('div', 'charta-menu-sep'));
                 return;
             }
+            if (item.gap) menu.appendChild(el('div', 'charta-menu-gap'));
             const button = el('button', 'charta-menu-item' + (item.danger ? ' is-danger' : ''), item.label);
             button.type = 'button';
             button.addEventListener('click', (event) => {
@@ -972,7 +995,10 @@
                 event.preventDefault();
                 closeMenus();
                 try {
-                    item.run();
+                    const result = item.run(anchor);
+                    if (result && typeof result.catch === 'function') {
+                        result.catch((error) => console.warn(LOG, error));
+                    }
                 } catch (error) {
                     console.warn(LOG, error);
                 }
@@ -982,7 +1008,8 @@
 
         // 必须挂在抽屉内部：酒馆在 html 上监听 touchstart/mousedown，
         // 点到 .openDrawer 之外就会把整个抽屉收起来 —— 菜单挂 body 上会被当成「点外面」。
-        const host = panel() || document.body;
+        // 用户设定面板与角色面板是两个不同的抽屉，菜单要挂在各自抽屉里。
+        const host = anchor.closest('#right-nav-panel') || panel() || document.body;
         host.appendChild(menu);
         openMenuNode = menu;
 
@@ -1017,7 +1044,7 @@
     let listScrollLeft = 0;
 
     function render({ keepScroll = true } = {}) {
-        if (!bound) return;
+        if (!bound || settings.userOrganizerEnabled !== true) return;
         const list = byId('charta-persona-list');
         const pager = byId('charta-pager');
         const countNode = byId('charta-count');
@@ -1171,10 +1198,177 @@
     }
 
     /* ==================================================
+       6.5 设置面板
+       ================================================== */
+
+    // 每个开关只读写自己的键，互不联动；后续三个功能分别读取对应键。
+    const SETTING_ITEMS = [
+        {
+            key: 'userOrganizerEnabled',
+            label: '用户界面整理',
+            hint: '文件夹、置顶与列表布局',
+        },
+        {
+            key: 'charOrganizerEnabled',
+            label: '角色界面整理',
+            hint: '行式列表、置顶、切换与世界书',
+        },
+        {
+            key: 'keyboardHelperEnabled',
+            label: '键盘辅助',
+            hint: '移动端避免自动弹出软键盘',
+        },
+    ];
+
+    let settingsEntryNode = null;
+    let settingsReturnScroll = 0;
+
+    function settingRow(item) {
+        const row = el('button', 'charta-setting-row');
+        row.type = 'button';
+        row.dataset.settingKey = item.key;
+        row.setAttribute('role', 'switch');
+
+        const text = el('span', 'charta-setting-text');
+        text.appendChild(el('span', 'charta-setting-label', item.label));
+        text.appendChild(el('span', 'charta-setting-hint', item.hint));
+
+        const track = el('span', 'charta-switch');
+        track.appendChild(el('span', 'charta-switch-knob'));
+
+        row.append(text, track);
+        row.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const next = settings[item.key] !== true;
+            settings[item.key] = next;
+            row.classList.toggle('is-on', next);
+            row.setAttribute('aria-checked', String(next));
+            save();
+            // 三个开关各自立即生效，互不联动。
+            if (item.key === 'userOrganizerEnabled') applyUserOrganizer();
+            else if (item.key === 'charOrganizerEnabled') applyCharOrganizer();
+            else if (item.key === 'keyboardHelperEnabled') applyKeyboardHelper();
+        });
+
+        return row;
+    }
+
+    function buildSettingsPanel() {
+        const node = el('div', 'charta-settings-panel');
+        node.id = 'charta-settings-panel';
+
+        const card = el('div', 'charta-settings-card');
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-modal', 'true');
+        card.setAttribute('aria-labelledby', 'charta-settings-title');
+
+        const head = el('div', 'charta-settings-head');
+        const title = el('span', 'charta-settings-title', '设置');
+        title.id = 'charta-settings-title';
+
+        const close = iconBtn('charta-settings-close', 'fa-xmark', '关闭');
+        close.setAttribute('aria-label', '关闭设置');
+        close.addEventListener('click', () => closeSettingsPanel());
+
+        head.append(title, close);
+
+        const body = el('div', 'charta-settings-body');
+        SETTING_ITEMS.forEach((item) => body.appendChild(settingRow(item)));
+
+        const foot = el('div', 'charta-settings-foot', '更改会立即保存');
+
+        card.append(head, body, foot);
+        node.appendChild(card);
+
+        // 面板挂在抽屉内部，但别让按下事件冒到酒馆的「点外面收抽屉」监听。
+        node.addEventListener('mousedown', (event) => event.stopPropagation());
+        node.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+        node.addEventListener('click', (event) => {
+            if (event.target === node) closeSettingsPanel();
+        });
+
+        return node;
+    }
+
+    function ensureSettingsPanel() {
+        let node = byId('charta-settings-panel');
+        if (node) return node;
+
+        node = buildSettingsPanel();
+        (panel() || document.body).appendChild(node);
+        return node;
+    }
+
+    function syncSettingsPanel() {
+        const node = byId('charta-settings-panel');
+        if (!node) return;
+
+        node.querySelectorAll('.charta-setting-row').forEach((row) => {
+            const on = settings[row.dataset.settingKey] === true;
+            row.classList.toggle('is-on', on);
+            row.setAttribute('aria-checked', String(on));
+        });
+    }
+
+    function openSettingsPanel() {
+        const host = panel();
+        if (!host) return;
+
+        const node = ensureSettingsPanel();
+        syncSettingsPanel();
+
+        // 面板是抽屉内的绝对定位层：先把抽屉滚回顶部并锁住滚动，
+        // 关闭时再恢复原来的滚动位置。
+        settingsReturnScroll = host.scrollTop;
+        host.classList.add('charta-settings-open');
+        host.scrollTop = 0;
+        node.classList.add('is-open');
+
+        window.setTimeout(() => node.querySelector('.charta-settings-close')?.focus(), 0);
+    }
+
+    function closeSettingsPanel({ restoreFocus = true } = {}) {
+        const host = panel();
+        const node = byId('charta-settings-panel');
+        if (!node || !node.classList.contains('is-open')) return;
+
+        node.classList.remove('is-open');
+        host?.classList.remove('charta-settings-open');
+        if (restoreFocus) settingsEntryNode?.focus({ preventScroll: true });
+        if (host) host.scrollTop = settingsReturnScroll;
+    }
+
+    function installSettingsEntry() {
+        const title = titleNode();
+        if (!title || title.dataset.chartaSettingsEntry === '1') return;
+
+        title.dataset.chartaSettingsEntry = '1';
+        title.classList.add('charta-settings-entry');
+        title.setAttribute('role', 'button');
+        title.tabIndex = 0;
+        title.title = '打开设置';
+
+        title.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openSettingsPanel();
+        });
+        title.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            openSettingsPanel();
+        });
+
+        settingsEntryNode = title;
+    }
+
+    /* ==================================================
        7. DOM 接管
        ================================================== */
 
     function injectChrome(left, right) {
+        if (!userTitleOriginal) userTitleOriginal = titleNode()?.textContent || '';
+
         const nativePager = byId('persona_pagination_container');
         if (nativePager && !byId('charta-pager')) {
             const pager = el('div', 'charta-pager is-hidden');
@@ -1267,6 +1461,8 @@
             });
             right.insertBefore(back, right.firstChild);
         }
+
+        installSettingsEntry();
     }
 
     /**
@@ -1356,11 +1552,13 @@
         if (search && !search.dataset.chartaBound) {
             search.dataset.chartaBound = '1';
             search.addEventListener('input', debounce(() => {
+                if (settings.userOrganizerEnabled !== true) return;
                 cache.query = String(search.value || '');
                 renderLimit = PAGE_SIZE;
                 render({ keepScroll: false });
                 // 原生 verifyPersonaSearchSortRule 可能把下拉切成 Search，稍后复原
                 window.setTimeout(() => {
+                    if (settings.userOrganizerEnabled !== true) return;
                     const select = byId('persona_sort_order');
                     if (select && select.value === 'search') select.value = settings.sort;
                 }, 420);
@@ -1372,6 +1570,7 @@
             sort.dataset.chartaBound = '1';
             sort.value = settings.sort;
             sort.addEventListener('input', () => {
+                if (settings.userOrganizerEnabled !== true) return;
                 settings.sort = sort.value === 'desc' ? 'desc' : 'asc';
                 save();
                 renderLimit = PAGE_SIZE;
@@ -1384,6 +1583,7 @@
             grid.dataset.chartaBound = '1';
             grid.addEventListener('click', () => {
                 window.setTimeout(() => {
+                    if (settings.userOrganizerEnabled !== true) return;
                     const stored = ctx?.accountStorage?.getItem('Personas_GridView') === 'true';
                     if (stored === settings.grid) {
                         settings.grid = !settings.grid;
@@ -1399,10 +1599,1141 @@
     }
 
     /* ==================================================
+       7.5 角色界面整理
+       ================================================== */
+
+    const CHAR_ON_CLASS = 'charta-char-on';
+    const CHAR_PEEK_CLASS = 'charta-char-peek';
+    const CHAR_SWITCHING_CLASS = 'charta-char-switching';
+    const CHAR_ROW_CLASS = 'charta-char-row';
+    const CHAR_ACTIONS_CLASS = 'charta-char-actions';
+
+    let nativeCharModules = null;
+    let nativeCharModulesPromise = null;
+    let charOrganizerInstalled = false;
+    let charListObserver = null;
+    let charDrawerObserver = null;
+    // 切换角色期间，原生 getChat() 会调用 select_selected_character() 打开编辑页；
+    // 用计数标记这段时间，拦截那一次编辑页打开。
+    let switchingCharCount = 0;
+
+    /**
+     * 角色整理要用到几个原生模块。它们在页面启动时已经加载过，
+     * 这里动态 import 拿到的就是同一份模块实例，不会重复初始化。
+     */
+    function loadNativeCharModules() {
+        if (nativeCharModulesPromise) return nativeCharModulesPromise;
+
+        nativeCharModulesPromise = Promise.all([
+            import('/script.js'),
+            import('/scripts/world-info.js'),
+            import('/scripts/tags.js'),
+            import('/scripts/group-chats.js'),
+        ]).then(([script, world, tags, groups]) => {
+            nativeCharModules = { script, world, tags, groups };
+            syncAllCharRowStates();
+            return nativeCharModules;
+        }).catch((error) => {
+            console.warn(LOG, '原生角色模块加载失败', error);
+            nativeCharModulesPromise = null;
+            return null;
+        });
+
+        return nativeCharModulesPromise;
+    }
+
+    function charPanelHost() {
+        return byId('right-nav-panel');
+    }
+
+    function charListRoot() {
+        return byId('rm_print_characters_block');
+    }
+
+    function charBaseName(avatar) {
+        return String(avatar || '').replace(/\.[^/.]+$/, '');
+    }
+
+    async function unshallowChar(id, modules) {
+        if (typeof modules?.script?.unshallowCharacter !== 'function') return;
+        try {
+            await modules.script.unshallowCharacter(Number(id));
+        } catch (error) {
+            console.warn(LOG, '加载角色完整数据失败', error);
+        }
+    }
+
+    function getCharEntry(id, ctx = getCtx()) {
+        const chars = ctx?.characters;
+        if (!Array.isArray(chars)) return null;
+        const index = Number(id);
+        return Number.isFinite(index) ? chars[index] || null : null;
+    }
+
+    function isCharCurrent(id, ctx = getCtx()) {
+        if (!ctx || ctx.groupId) return false;
+        return ctx.characterId !== undefined
+            && ctx.characterId !== null
+            && String(ctx.characterId) === String(id);
+    }
+
+    function charIsFavorite(character) {
+        return character?.fav === true || character?.fav === 'true';
+    }
+
+    function charExtraBooks(character) {
+        if (!character) return [];
+        const lore = nativeCharModules?.world?.world_info?.charLore;
+        if (!Array.isArray(lore)) return [];
+        const entry = lore.find((item) => item && item.name === charBaseName(character.avatar));
+        return Array.isArray(entry?.extraBooks) ? entry.extraBooks : [];
+    }
+
+    /**
+     * 标签最多显示 2 个，其余收进 +N，保证右侧四个按钮永远留出固定宽度。
+     * 只改 DOM 的显隐，不删除 / 不修改任何标签数据。
+     */
+    function syncCharTagLimit(row) {
+        const tags = row?.querySelector('.tags.tags_inline');
+        if (!tags) return;
+
+        const chips = Array.from(tags.querySelectorAll('.tag'))
+            .filter((chip) => !chip.classList.contains('charta-tag-more'));
+        const realTags = chips.filter((chip) => !chip.classList.contains('placeholder-expander'));
+        const enabled = settings.charOrganizerEnabled === true;
+        const signature = (enabled ? 'on' : 'off')
+            + '|' + realTags.length
+            + '|' + realTags.map((chip) => chip.querySelector('.tag_name')?.textContent || '').join('\u0001');
+
+        // 标签集合没变时不做任何 DOM 写入，避免每次同步都移除/重建 +N。
+        if (tags.dataset.chartaTagLimit === signature) return;
+        tags.dataset.chartaTagLimit = signature;
+
+        tags.querySelectorAll('.charta-tag-more').forEach((node) => node.remove());
+        chips.forEach((chip) => { chip.style.display = ''; });
+
+        if (!enabled) return;
+
+        const placeholder = tags.querySelector('.placeholder-expander');
+        if (placeholder) placeholder.style.display = 'none';
+
+        if (realTags.length <= 2) return;
+
+        const overflow = realTags.slice(2);
+        overflow.forEach((chip) => { chip.style.display = 'none'; });
+
+        const more = el('span', 'tag charta-tag-more', '+' + overflow.length);
+        more.title = overflow
+            .map((chip) => chip.querySelector('.tag_name')?.textContent || '')
+            .filter(Boolean)
+            .join('、');
+        tags.appendChild(more);
+    }
+
+    function resetCharTagLimit(row) {
+        const tags = row?.querySelector('.tags.tags_inline');
+        if (!tags) return;
+        delete tags.dataset.chartaTagLimit;
+        tags.querySelectorAll('.charta-tag-more').forEach((node) => node.remove());
+        tags.querySelectorAll('.tag').forEach((chip) => { chip.style.display = ''; });
+    }
+
+    function resetAllCharTagLimits() {
+        const root = charListRoot();
+        if (!root) return;
+        root.querySelectorAll('.character_select').forEach(resetCharTagLimit);
+    }
+
+    function syncCharRowState(row, id, ctx = getCtx()) {
+        const character = getCharEntry(id, ctx);
+        if (!character) return;
+
+        const favorite = charIsFavorite(character);
+        row.classList.toggle('is_fav', favorite);
+        row.classList.toggle('is-current', isCharCurrent(id, ctx));
+
+        const star = row.querySelector('.charta-char-star');
+        if (star) {
+            star.classList.toggle('is-on', favorite);
+            star.title = favorite ? '取消置顶' : '置顶';
+            star.setAttribute('aria-label', star.title);
+        }
+
+        const world = row.querySelector('.charta-char-world');
+        if (world) {
+            const primary = String(character.data?.extensions?.world || '');
+            const extras = charExtraBooks(character);
+            const bound = Boolean(primary || extras.length);
+            world.classList.toggle('is-on', bound);
+            world.title = bound
+                ? '世界书：' + [
+                    primary || '未设置主要世界书',
+                    extras.length ? '附加 ' + extras.length + ' 本' : '',
+                ].filter(Boolean).join(' · ')
+                : '世界书：未绑定';
+            world.setAttribute('aria-label', world.title);
+        }
+
+        syncCharTagLimit(row);
+    }
+
+    function syncAllCharRowStates(ctx = getCtx()) {
+        const root = charListRoot();
+        if (!root) return;
+        root.querySelectorAll('.character_select').forEach((row) => {
+            const id = row.getAttribute('data-chid');
+            if (id !== null && id !== '') syncCharRowState(row, id, ctx);
+        });
+
+        const groupId = ctx?.groupId;
+        root.querySelectorAll('.group_select').forEach((row) => {
+            const id = row.getAttribute('data-grid') || row.getAttribute('data-chid') || '';
+            row.classList.toggle('is-current', Boolean(groupId) && id !== '' && String(id) === String(groupId));
+        });
+    }
+
+    function decorateCharRow(row) {
+        if (!row?.classList?.contains('character_select')) return;
+        const id = row.getAttribute('data-chid');
+        if (id === null || id === '' || !Number.isFinite(Number(id))) return;
+        if (row.dataset.chartaCharRow === '1') return;
+
+        row.dataset.chartaCharRow = '1';
+        row.classList.add(CHAR_ROW_CLASS);
+
+        const actions = el('div', CHAR_ACTIONS_CLASS);
+
+        const star = iconBtn('charta-char-icon charta-char-star', 'fa-star', '置顶');
+        star.setAttribute('aria-label', '置顶');
+        star.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleCharFavorite(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const swap = iconBtn('charta-char-icon charta-char-switch', 'fa-right-left', '切换为当前角色');
+        swap.setAttribute('aria-label', '切换为当前角色');
+        swap.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            switchToChar(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const world = iconBtn('charta-char-icon charta-char-world', 'fa-book-atlas', '世界书');
+        world.setAttribute('aria-label', '世界书');
+        world.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openCharWorldPicker(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const more = iconBtn('charta-char-icon charta-char-more', 'fa-ellipsis', '更多');
+        more.setAttribute('aria-label', '更多');
+        more.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openCharMenu(more, id);
+        });
+
+        actions.append(star, swap, world, more);
+        row.appendChild(actions);
+
+        row.addEventListener('click', (event) => {
+            // 功能关掉后把点击交还给原生，行仍是最初的原生行。
+            if (settings.charOrganizerEnabled !== true) return;
+
+            const target = event.target;
+            if (target instanceof Element && target.closest('.' + CHAR_ACTIONS_CLASS)) return;
+
+            const root = charListRoot();
+            if (root?.classList.contains('bulk_select') || root?.classList.contains('group_overlay_mode_select')) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            openCharEditor(id).catch((error) => console.warn(LOG, error));
+        });
+    }
+
+    function decorateAllCharRows() {
+        const root = charListRoot();
+        if (!root) return;
+        const ctx = getCtx();
+        root.querySelectorAll('.character_select').forEach(decorateCharRow);
+        syncAllCharRowStates(ctx);
+        syncCharQuickControls();
+    }
+
+    function updateCharRowContent(id, ctx = getCtx()) {
+        const root = charListRoot();
+        const character = getCharEntry(id, ctx);
+        if (!root || !character) return;
+
+        const row = root.querySelector(`.character_select[data-chid="${Number(id)}"]`);
+        if (!row) return;
+
+        if (row.dataset.chartaCharRow !== '1') decorateCharRow(row);
+
+        const nameNode = row.querySelector('.ch_name');
+        if (nameNode) nameNode.textContent = character.name;
+
+        const avatarImg = row.querySelector('.avatar img');
+        if (avatarImg) {
+            const src = ctx.getThumbnailUrl?.('avatar', character.avatar);
+            if (src) avatarImg.src = src;
+            avatarImg.alt = character.name;
+        }
+
+        const tags = row.querySelector('.tags.tags_inline');
+        if (tags && nativeCharModules?.tags?.printTagList && typeof globalThis.$ === 'function') {
+            try {
+                delete tags.dataset.chartaTagLimit;
+                nativeCharModules.tags.printTagList(globalThis.$(tags), {
+                    forEntityOrKey: Number(id),
+                    tagOptions: { isCharacterList: true },
+                });
+            } catch (error) {
+                console.warn(LOG, '刷新角色标签失败', error);
+            }
+        }
+
+        syncCharRowState(row, id, ctx);
+    }
+
+    function ensureCharHeader() {
+        const panel = charPanelHost();
+        if (!panel || byId('charta-char-head')) return;
+
+        const head = el('div', 'charta-char-head');
+        head.id = 'charta-char-head';
+
+        // 标题本身就是“返回列表”入口，不再在右侧单独放按钮。
+        const titleButton = el('button', 'charta-char-head-title');
+        titleButton.type = 'button';
+        titleButton.title = '返回角色列表';
+        titleButton.setAttribute('aria-label', '角色设定管理，点击返回角色列表');
+        titleButton.appendChild(el('i', 'fa-solid fa-list-ul'));
+        titleButton.appendChild(el('span', '', '角色设定管理'));
+        titleButton.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            byId('rm_button_characters')?.click();
+        });
+        head.appendChild(titleButton);
+
+        const anchor = byId('CharListButtonAndHotSwaps') || panel.querySelector('.scrollableInner');
+        if (anchor) panel.insertBefore(head, anchor);
+        else panel.appendChild(head);
+    }
+
+    function removeCharHeader() {
+        byId('charta-char-head')?.remove();
+    }
+
+    function charFilterTag(selector) {
+        return byId('rm_characters_block')?.querySelector('.rm_tag_filter ' + selector) || null;
+    }
+
+    function syncCharQuickControls() {
+        if (settings.charOrganizerEnabled !== true) return;
+
+        const groupButton = byId('charta-char-quick-group');
+        if (!groupButton) return;
+
+        const groupTag = charFilterTag('.filterByGroups');
+        const groupOn = Boolean(groupTag?.classList.contains('selected'));
+        groupButton.classList.toggle('is-on', groupOn);
+        groupButton.title = groupOn ? '取消群组筛选' : '只显示群组';
+        groupButton.setAttribute('aria-label', groupButton.title);
+
+        const showButton = byId('charta-char-quick-tags');
+        if (showButton) {
+            const showTag = charFilterTag('.showTagList');
+            const showOn = Boolean(showTag?.classList.contains('selected'));
+            showButton.classList.toggle('is-on', showOn);
+            showButton.title = showOn ? '隐藏标签筛选' : '显示标签筛选';
+            showButton.setAttribute('aria-label', showButton.title);
+        }
+    }
+
+    let charFilterFlashTimer = 0;
+
+    function suppressCharFilterAnimation() {
+        document.body.classList.add('charta-char-filtering');
+        window.clearTimeout(charFilterFlashTimer);
+        charFilterFlashTimer = window.setTimeout(() => {
+            document.body.classList.remove('charta-char-filtering');
+        }, 250);
+    }
+
+    function clickNativeFilterTag(selector) {
+        suppressCharFilterAnimation();
+        charFilterTag(selector)?.click();
+        window.setTimeout(syncCharQuickControls, 0);
+    }
+
+    function toggleGroupFilter() {
+        const tag = charFilterTag('.filterByGroups');
+        if (!tag) return;
+
+        suppressCharFilterAnimation();
+        const selected = tag.getAttribute('data-toggle-state') === 'SELECTED'
+            || tag.classList.contains('selected');
+
+        // 直接绕开三态点击：选中时点两次回到未选，未选时点一次进入选中。
+        charFilterTwoStateGuard = true;
+        try {
+            tag.click();
+            if (selected) tag.click();
+        } finally {
+            charFilterTwoStateGuard = false;
+        }
+        window.setTimeout(syncCharQuickControls, 0);
+    }
+
+    let charFilterTwoStateGuard = false;
+
+    function installCharFilterTwoState() {
+        const filter = byId('rm_characters_block')?.querySelector('.rm_tag_filter');
+        if (!filter || filter.dataset.chartaTwoState === '1') return;
+        filter.dataset.chartaTwoState = '1';
+
+        filter.addEventListener('click', (event) => {
+            if (settings.charOrganizerEnabled !== true) return;
+            if (charFilterTwoStateGuard) return;
+
+            const tag = event.target instanceof Element ? event.target.closest('.tag') : null;
+            if (!tag || !filter.contains(tag)) return;
+
+            const isGroup = tag.classList.contains('filterByGroups');
+            const isRegularTag = !tag.classList.contains('actionable');
+            if (!isGroup && !isRegularTag) return;
+
+            suppressCharFilterAnimation();
+
+            // 原本是 未选 -> 选中 -> 排除 三段；这里只在 未选 <-> 选中 之间切换。
+            // data-toggle-state 为 SELECTED 时，原生一次点击会进入 EXCLUDED，再点一次才回 UNDEFINED。
+            if (tag.getAttribute('data-toggle-state') !== 'SELECTED') return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            charFilterTwoStateGuard = true;
+            try {
+                tag.click(); // SELECTED -> EXCLUDED
+                tag.click(); // EXCLUDED -> UNDEFINED
+            } finally {
+                charFilterTwoStateGuard = false;
+            }
+            window.setTimeout(syncCharQuickControls, 0);
+        }, true);
+    }
+
+    function ensureCharQuickControls() {
+        installCharFilterTwoState();
+
+        const container = byId('rm_buttons_container');
+        if (!container) return;
+
+        if (!byId('charta-char-quick')) {
+            const wrap = el('div', 'charta-char-quick');
+            wrap.id = 'charta-char-quick';
+
+            const group = iconBtn('charta-char-quick-btn', 'fa-users', '只显示群组');
+            group.id = 'charta-char-quick-group';
+            group.setAttribute('aria-label', '只显示群组');
+            group.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                toggleGroupFilter();
+            });
+
+            const manage = iconBtn('charta-char-quick-btn', 'fa-gear', '管理标签');
+            manage.setAttribute('aria-label', '管理标签');
+            manage.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                clickNativeFilterTag('.manageTags');
+            });
+
+            const show = iconBtn('charta-char-quick-btn', 'fa-tags', '显示标签筛选');
+            show.id = 'charta-char-quick-tags';
+            show.setAttribute('aria-label', '显示标签筛选');
+            show.addEventListener('click', (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                clickNativeFilterTag('.showTagList');
+            });
+
+            wrap.append(group, manage, show);
+            container.appendChild(wrap);
+        }
+
+        syncCharQuickControls();
+    }
+
+    function removeCharQuickControls() {
+        byId('charta-char-quick')?.remove();
+    }
+
+    function showCharEditorName(name) {
+        document.querySelectorAll('.charta-char-edit-name').forEach((node) => node.remove());
+        const block = byId('rm_ch_create_block');
+        const text = String(name || '').trim();
+        if (!block || !text) return;
+
+        // 原生编辑模式会把 #name_div 隐藏；这里用一行标题补回角色名，不添加说明文字。
+        block.insertBefore(el('div', 'charta-char-edit-name', text), block.firstChild);
+    }
+
+    function exitCharPeek() {
+        const wasPeeking = document.body.classList.contains(CHAR_PEEK_CLASS);
+        document.body.classList.remove(CHAR_PEEK_CLASS);
+        document.querySelectorAll('.charta-peek-note, .charta-char-edit-name').forEach((node) => node.remove());
+
+        // 预览编辑期间不重印列表（会覆盖编辑器标签）；离开预览后补一次，让保存的改动回到行里。
+        if (wasPeeking) nativeCharModules?.script?.printCharactersDebounced?.();
+    }
+
+    async function openCharEditor(id) {
+        const modules = await loadNativeCharModules();
+        if (!modules?.script?.select_selected_character) {
+            toast('角色编辑器加载失败，请刷新页面后重试。', '角色界面整理', 'error');
+            return;
+        }
+
+        await unshallowChar(id, modules);
+        const character = getCharEntry(id);
+        if (!character) return;
+
+        closeMenus();
+
+        if (isCharCurrent(id)) {
+            exitCharPeek();
+            modules.script.select_selected_character(Number(id));
+            showCharEditorName(character.name);
+            return;
+        }
+
+        const header = byId('rm_button_selected_ch')?.querySelector('h2');
+        const previousHeader = header?.textContent || '';
+
+        document.body.classList.add(CHAR_PEEK_CLASS);
+
+        try {
+            modules.script.select_selected_character(Number(id));
+            // 编辑器显示的是被点的角色，但顶部对话标题仍然保持当前对话的角色。
+            if (header && previousHeader) header.textContent = previousHeader;
+            modules.tags?.applyTagsOnCharacterSelect?.(Number(id));
+            showCharEditorName(character.name);
+        } catch (error) {
+            console.warn(LOG, '打开角色编辑器失败', error);
+            exitCharPeek();
+        }
+    }
+
+    async function switchToChar(id) {
+        const ctx = getCtx();
+        if (typeof ctx?.selectCharacterById !== 'function') return;
+
+        exitCharPeek();
+        closeMenus();
+
+        document.body.classList.add(CHAR_SWITCHING_CLASS);
+        switchingCharCount += 1;
+        try {
+            await ctx.selectCharacterById(Number(id));
+        } catch (error) {
+            console.warn(LOG, '切换角色失败', error);
+        } finally {
+            switchingCharCount = Math.max(0, switchingCharCount - 1);
+        }
+
+        window.setTimeout(() => {
+            // 切回列表后把视线带回顶部，选中的卡片就在第一行。
+            const host = charPanelHost();
+            const scroller = host?.querySelector('.scrollableInner') || host;
+            if (scroller) scroller.scrollTop = 0;
+            if (charListRoot()) charListRoot().scrollTop = 0;
+            syncAllCharRowStates();
+            decorateAllCharRows();
+
+            // 等原生列表打印/切换完成后再撤掉无动画保护；连续快速切换时由最后一次负责。
+            if (switchingCharCount === 0) {
+                document.body.classList.remove(CHAR_SWITCHING_CLASS);
+                const listBlock = byId('rm_characters_block');
+                listBlock?.style.removeProperty('transition');
+            }
+        }, 150);
+    }
+
+    async function toggleCharFavorite(id) {
+        const ctx = getCtx();
+        const character = getCharEntry(id);
+        if (!ctx || !character) return;
+
+        const next = !charIsFavorite(character);
+        const index = ctx.characters.indexOf(character);
+
+        character.fav = next;
+        if (!character.data) character.data = {};
+        if (!character.data.extensions) character.data.extensions = {};
+        character.data.extensions.fav = next;
+        syncAllCharRowStates();
+
+        try {
+            if (typeof ctx.writeExtensionField === 'function' && index >= 0) {
+                await ctx.writeExtensionField(index, 'fav', next);
+            } else {
+                const response = await fetch('/api/characters/merge-attributes', {
+                    method: 'POST',
+                    headers: ctx.getRequestHeaders(),
+                    body: JSON.stringify({
+                        avatar: character.avatar,
+                        fav: next,
+                        data: { extensions: { fav: next } },
+                    }),
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+            }
+        } catch (error) {
+            console.warn(LOG, '保存角色置顶状态失败', error);
+            character.fav = !next;
+            character.data.extensions.fav = !next;
+            syncAllCharRowStates();
+            toast('保存置顶状态失败。', '角色界面整理', 'error');
+            return;
+        }
+
+        const modules = await loadNativeCharModules();
+        modules?.script?.printCharactersDebounced?.();
+    }
+
+    function openCharMenu(anchor, id) {
+        openMenu(anchor, [
+            { label: '重命名', run: () => renameChar(id) },
+            { label: '复制一份', run: () => duplicateChar(id) },
+            {
+                label: '单独导出',
+                run: () => openMenu(anchor, [
+                    { label: '导出 PNG', run: () => exportChar(id, 'png') },
+                    { label: '导出 JSON', run: () => exportChar(id, 'json') },
+                ]),
+            },
+            null,
+            { label: '删除', danger: true, gap: true, run: () => deleteChar(id) },
+        ]);
+    }
+
+    async function renameChar(id) {
+        const ctx = getCtx();
+        const modules = await loadNativeCharModules();
+        const character = getCharEntry(id);
+        if (!ctx || !character || !modules?.script) return;
+
+        const name = await ctx.callGenericPopup('重命名角色', ctx.POPUP_TYPE.INPUT, character.name);
+        if (!name || typeof name !== 'string') return;
+
+        const nextName = name.trim();
+        if (!nextName || nextName === character.name) return;
+
+        if (isCharCurrent(id)) {
+            await modules.script.renameCharacter(nextName, { silent: true, renameChats: false });
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/characters/rename', {
+                method: 'POST',
+                headers: ctx.getRequestHeaders(),
+                body: JSON.stringify({ avatar_url: character.avatar, new_name: nextName }),
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+
+            const data = await response.json();
+            const newAvatar = data?.avatar;
+            if (!newAvatar) throw new Error('没有返回新的头像文件名');
+
+            modules.tags?.renameTagKey?.(character.avatar, newAvatar);
+
+            const oldAvatar = character.avatar;
+            const oldBase = charBaseName(oldAvatar);
+            const newBase = charBaseName(newAvatar);
+            const lore = modules.world?.world_info?.charLore;
+            if (Array.isArray(lore)) {
+                const entry = lore.find((item) => item && item.name === oldBase);
+                if (entry) {
+                    entry.name = newBase;
+                    ctx.saveSettingsDebounced?.();
+                }
+            }
+
+            const notes = ctx.extensionSettings?.note?.chara;
+            if (Array.isArray(notes)) {
+                const note = notes.find((item) => item && item.name === oldBase);
+                if (note) {
+                    note.name = newBase;
+                    ctx.saveSettingsDebounced?.();
+                }
+            }
+
+            try {
+                await modules.groups?.renameGroupMember?.(character.avatar, newAvatar, nextName);
+            } catch (error) {
+                console.warn(LOG, '同步群组成员名失败', error);
+            }
+
+            // 只刷新这一个角色，不走 getCharacters()：后者会按 this_chid 重新选中，
+            // 群聊里正在被引用的成员被改名时可能触发「当前角色已不存在」的重载。
+            character.avatar = newAvatar;
+            character.name = nextName;
+            if (character.data) character.data.name = nextName;
+
+            const renamedEvent = ctx.eventTypes?.CHARACTER_RENAMED;
+            if (renamedEvent && ctx.eventSource?.emit) {
+                await ctx.eventSource.emit(renamedEvent, oldAvatar, newAvatar);
+            }
+
+            if (typeof modules.script.getOneCharacter === 'function') {
+                await modules.script.getOneCharacter(newAvatar);
+            }
+            modules.script.printCharactersDebounced?.();
+        } catch (error) {
+            console.warn(LOG, '重命名角色失败', error);
+            toast('重命名失败：' + (error?.message || error), '角色界面整理', 'error');
+        }
+    }
+
+    async function duplicateChar(id) {
+        const modules = await loadNativeCharModules();
+        const character = getCharEntry(id);
+        if (!modules?.script?.duplicateCharacter || !character) {
+            toast('复制失败：原生模块未加载。', '角色界面整理', 'error');
+            return;
+        }
+
+        try {
+            await modules.script.duplicateCharacter({ avatar: character.avatar, silent: true });
+        } catch (error) {
+            console.warn(LOG, '复制角色失败', error);
+            toast('复制失败。', '角色界面整理', 'error');
+        }
+    }
+
+    async function exportChar(id, format) {
+        const ctx = getCtx();
+        const character = getCharEntry(id);
+        if (!ctx || !character) return;
+
+        try {
+            const response = await fetch('/api/characters/export', {
+                method: 'POST',
+                headers: ctx.getRequestHeaders(),
+                body: JSON.stringify({ format, avatar_url: character.avatar }),
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+
+            const blob = await response.blob();
+            const filename = character.avatar.replace(/\.png$/i, '.' + format);
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+            toast('已导出「' + character.name + '」。', '单独导出', 'success');
+        } catch (error) {
+            console.warn(LOG, '导出角色失败', error);
+            toast('导出失败。', '单独导出', 'error');
+        }
+    }
+
+    async function deleteChar(id) {
+        const ctx = getCtx();
+        const modules = await loadNativeCharModules();
+        const character = getCharEntry(id);
+        if (!ctx || !character || typeof ctx.callGenericPopup !== 'function') return;
+
+        let deleteChats = false;
+        const box = el('div', 'charta-confirm');
+        box.appendChild(el('div', '', '删除角色「' + character.name + '」？'));
+        box.appendChild(el('div', '', '此操作不可撤销。'));
+
+        const checkLabel = el('label', 'charta-confirm-check');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.id = 'charta-delete-char-chats';
+        checkLabel.append(check, document.createTextNode(' 同时删除该角色的聊天记录'));
+        box.appendChild(checkLabel);
+
+        const result = await ctx.callGenericPopup(box, ctx.POPUP_TYPE.CONFIRM, '', {
+            okButton: '删除',
+            cancelButton: '取消',
+            onClose: () => { deleteChats = check.checked; },
+        });
+        if (result !== ctx.POPUP_RESULT.AFFIRMATIVE) return;
+
+        closeMenus();
+        exitCharPeek();
+
+        if (isCharCurrent(id)) {
+            if (!modules?.script?.deleteCharacter) {
+                toast('删除失败：原生删除模块未加载。', '角色界面整理', 'error');
+                return;
+            }
+            await modules.script.deleteCharacter(character.avatar, { deleteChats });
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/characters/delete', {
+                method: 'POST',
+                headers: ctx.getRequestHeaders(),
+                body: JSON.stringify({ avatar_url: character.avatar, delete_chats: deleteChats }),
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+
+            if (modules?.tags?.tag_map) delete modules.tags.tag_map[character.avatar];
+            ctx.accountStorage?.removeItem('AlertWI_' + character.avatar);
+            ctx.accountStorage?.removeItem('AlertRegex_' + character.avatar);
+            ctx.accountStorage?.removeItem('mediaWarningShown:' + character.avatar);
+
+            const index = ctx.characters.indexOf(character);
+            const deletedEvent = ctx.eventTypes?.CHARACTER_DELETED;
+            if (deletedEvent && ctx.eventSource?.emit) {
+                await ctx.eventSource.emit(deletedEvent, { id: index, character });
+            }
+
+            // 群聊里 this_chid 可能正好指向被删成员；先清掉，避免 getCharacters 找不到旧头像而强制重载。
+            if (String(ctx.characterId) === String(id)) {
+                modules?.script?.setCharacterId?.(undefined);
+            }
+
+            if (modules?.script?.getCharacters) {
+                await modules.script.getCharacters();
+            } else {
+                window.location.reload();
+            }
+        } catch (error) {
+            console.warn(LOG, '删除角色失败', error);
+            toast('删除失败。', '角色界面整理', 'error');
+        }
+    }
+
+    function bookRow(name, type, checked, groupName, label) {
+        const row = el('label', 'charta-book-row');
+        const input = document.createElement('input');
+        input.type = type;
+        input.name = groupName;
+        input.value = name;
+        input.checked = checked;
+        row.append(input, el('span', 'charta-book-name', label ?? (name || '不绑定')));
+        return row;
+    }
+
+    function worldEmptyNote(text) {
+        return el('div', 'charta-book-empty', text);
+    }
+
+    async function openCharWorldPicker(id) {
+        const ctx = getCtx();
+        const modules = await loadNativeCharModules();
+        if (!ctx || !modules?.world) {
+            toast('世界书数据加载失败，请刷新页面后重试。', '角色界面整理', 'error');
+            return;
+        }
+
+        await unshallowChar(id, modules);
+        const character = getCharEntry(id);
+        if (!character) return;
+        syncAllCharRowStates();
+
+        const worldNames = Array.isArray(modules.world.world_names) ? modules.world.world_names.slice() : [];
+        const currentPrimary = String(character.data?.extensions?.world || '');
+        const currentExtras = charExtraBooks(character);
+
+        const primaryOptions = worldNames.slice();
+        if (currentPrimary && !primaryOptions.includes(currentPrimary)) primaryOptions.unshift(currentPrimary);
+        const extraOptions = worldNames.slice();
+        currentExtras.forEach((name) => {
+            if (!extraOptions.includes(name)) extraOptions.push(name);
+        });
+
+        const box = el('div', 'charta-world-picker');
+
+        const primarySection = el('section', 'charta-book-section');
+        primarySection.appendChild(el('div', 'charta-book-title', '主要世界书'));
+        const primaryList = el('div', 'charta-book-list');
+        primaryList.appendChild(bookRow('', 'radio', !currentPrimary, 'charta-primary-world', '不绑定'));
+        primaryOptions.forEach((name) => {
+            primaryList.appendChild(bookRow(name, 'radio', name === currentPrimary, 'charta-primary-world'));
+        });
+        if (!primaryOptions.length) primaryList.appendChild(worldEmptyNote('还没有世界书。'));
+        primarySection.appendChild(primaryList);
+
+        const extraSection = el('section', 'charta-book-section');
+        extraSection.appendChild(el('div', 'charta-book-title', '附加世界书'));
+        const extraList = el('div', 'charta-book-list');
+        extraOptions.forEach((name) => {
+            extraList.appendChild(bookRow(name, 'checkbox', currentExtras.includes(name), 'charta-extra-world'));
+        });
+        if (!extraOptions.length) extraList.appendChild(worldEmptyNote('还没有世界书。'));
+        extraSection.appendChild(extraList);
+
+        box.append(primarySection, extraSection);
+
+        let picked = null;
+        const result = await ctx.callGenericPopup(box, ctx.POPUP_TYPE.TEXT, '', {
+            okButton: '确定',
+            cancelButton: false,
+            allowVerticalScrolling: true,
+            leftAlign: true,
+            onClose: () => {
+                const primaryInput = box.querySelector('input[name="charta-primary-world"]:checked');
+                picked = {
+                    primary: primaryInput ? primaryInput.value : '',
+                    extras: Array.from(box.querySelectorAll('input[name="charta-extra-world"]:checked'))
+                        .map((input) => input.value),
+                };
+            },
+        });
+
+        if (result !== ctx.POPUP_RESULT.AFFIRMATIVE || !picked) return;
+
+        try {
+            await applyCharWorld(character, picked.primary, picked.extras, modules, ctx);
+        } catch (error) {
+            console.warn(LOG, '保存角色世界书失败', error);
+            toast('保存世界书失败。', '角色界面整理', 'error');
+        }
+    }
+
+    function syncWorldEditorForm(character, primary) {
+        if (byId('avatar_url_pole')?.value !== character.avatar) return;
+
+        const worldField = byId('character_world');
+        if (worldField) worldField.value = primary;
+
+        const jsonField = byId('character_json_data');
+        if (!jsonField?.value) return;
+
+        try {
+            const data = JSON.parse(jsonField.value);
+            if (!data || typeof data !== 'object') return;
+            data.data = data.data || {};
+            data.data.extensions = data.data.extensions || {};
+            data.data.extensions.world = primary;
+            jsonField.value = JSON.stringify(data);
+        } catch (error) {
+            console.warn(LOG, '更新角色世界书 JSON 失败', error);
+        }
+    }
+
+    async function applyCharWorld(character, primary, extras, modules, ctx) {
+        const index = ctx.characters.indexOf(character);
+        const previousPrimary = String(character.data?.extensions?.world || '');
+
+        if (primary !== previousPrimary) {
+            if (typeof ctx.writeExtensionField === 'function' && index >= 0) {
+                await ctx.writeExtensionField(index, 'world', primary);
+            } else {
+                const response = await fetch('/api/characters/merge-attributes', {
+                    method: 'POST',
+                    headers: ctx.getRequestHeaders(),
+                    body: JSON.stringify({
+                        avatar: character.avatar,
+                        data: { extensions: { world: primary } },
+                    }),
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+            }
+
+            if (!character.data) character.data = {};
+            if (!character.data.extensions) character.data.extensions = {};
+            character.data.extensions.world = primary;
+            syncWorldEditorForm(character, primary);
+        }
+
+        if (typeof modules.world.charSetAuxWorlds === 'function') {
+            modules.world.charSetAuxWorlds(charBaseName(character.avatar), extras);
+        }
+
+        const formTargetsCharacter = byId('avatar_url_pole')?.value === character.avatar;
+        if (formTargetsCharacter && typeof modules.world.setWorldInfoButtonClass === 'function') {
+            modules.world.setWorldInfoButtonClass(undefined, Boolean(primary || extras.length));
+        }
+
+        syncAllCharRowStates();
+    }
+
+    function installCharOrganizer() {
+        if (charOrganizerInstalled) return true;
+
+        const root = charListRoot();
+        const drawer = charPanelHost();
+        if (!root || !drawer) return false;
+
+        charOrganizerInstalled = true;
+        loadNativeCharModules();
+
+        const scheduleDecorate = debounce(() => {
+            if (settings.charOrganizerEnabled !== true) return;
+            decorateAllCharRows();
+        }, 30);
+
+        if (typeof MutationObserver === 'function') {
+            charListObserver = new MutationObserver(() => {
+                if (settings.charOrganizerEnabled !== true) return;
+                scheduleDecorate();
+            });
+            charListObserver.observe(root, { childList: true });
+
+            charDrawerObserver = new MutationObserver(() => {
+                if (drawer.classList.contains('openDrawer')) {
+                    if (settings.charOrganizerEnabled === true) {
+                        ensureCharHeader();
+                        scheduleDecorate();
+                    }
+                    return;
+                }
+                const wasPeeking = document.body.classList.contains(CHAR_PEEK_CLASS);
+                exitCharPeek();
+                // 不要在关闭抽屉时把「预览编辑」留在下次打开的面板里。
+                if (wasPeeking) byId('rm_button_characters')?.click();
+            });
+            charDrawerObserver.observe(drawer, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        const ctx = getCtx();
+        const events = ctx?.eventTypes;
+        const source = ctx?.eventSource;
+        if (source?.on && events) {
+            const on = (name, handler) => {
+                if (events[name]) source.on(events[name], handler);
+            };
+
+            on('CHARACTER_PAGE_LOADED', () => {
+                if (settings.charOrganizerEnabled !== true) return;
+                closeMenus();
+                // 原生列表已经 append 完成并发出该事件，此时同步装饰，
+                // 浏览器还没绘制；不能走 30ms 防抖，否则筛选后会先看到未装饰的原始行再跳一下。
+                decorateAllCharRows();
+            });
+            const editorOpenedEvent = events.CHARACTER_EDITOR_OPENED;
+            if (editorOpenedEvent) {
+                const onEditorOpened = () => {
+                    // 普通点行 / 原生编辑入口：补上原生编辑模式隐藏的角色名。
+                    if (switchingCharCount <= 0) {
+                        showCharEditorName(byId('character_name_pole')?.value || '');
+                        return;
+                    }
+                    // 只在“⇄ 切换角色”期间拦截。
+                    // 同步切回列表：此时仍在 getChat() 的同一个任务里，浏览器还没绘制编辑页，不会闪现。
+                    byId('rm_button_characters')?.click();
+
+                    // select_rm_characters() 内部会让列表从 opacity:0 淡入 125ms，切角色时会看到列表闪一下。
+                    // 这里在同一任务里直接让列表可见；之后的原生菜单切换会重新覆盖这两个内联样式。
+                    const list = byId('rm_characters_block');
+                    if (list) {
+                        list.style.opacity = '1';
+                        list.style.transition = 'none';
+                    }
+                };
+                // 确保这个拦截先于其它可能 await 的监听器执行，避免它们让出任务后编辑页被绘制。
+                if (typeof source.makeFirst === 'function') source.makeFirst(editorOpenedEvent, onEditorOpened);
+                else source.on(editorOpenedEvent, onEditorOpened);
+            }
+            on('CHAT_CHANGED', () => {
+                if (settings.charOrganizerEnabled !== true) {
+                    exitCharPeek();
+                    return;
+                }
+                exitCharPeek();
+                syncAllCharRowStates();
+            });
+            on('CHARACTER_EDITED', (event) => {
+                if (settings.charOrganizerEnabled !== true) return;
+                // 预览编辑期间不碰列表；退出预览时本来就会重印一次。
+                if (document.body.classList.contains(CHAR_PEEK_CLASS)) return;
+
+                const ctxNow = getCtx();
+                const editedId = event?.detail?.id;
+                if (editedId !== undefined && editedId !== null) {
+                    // 只更新被编辑的那一行，不再整页重印列表。
+                    updateCharRowContent(editedId, ctxNow);
+                } else {
+                    syncAllCharRowStates(ctxNow);
+                }
+            });
+            on('CHARACTER_DELETED', () => {
+                if (settings.charOrganizerEnabled !== true) return;
+                scheduleDecorate();
+            });
+            on('CHARACTER_RENAMED', () => {
+                if (settings.charOrganizerEnabled !== true) return;
+                scheduleDecorate();
+            });
+            on('CHARACTER_DUPLICATED', () => {
+                if (settings.charOrganizerEnabled !== true) return;
+                scheduleDecorate();
+            });
+        }
+
+        [
+            'rm_button_back',
+            'rm_button_characters',
+            'rm_button_create',
+            'rm_button_group_chats',
+            'rm_button_selected_ch',
+        ].forEach((id) => byId(id)?.addEventListener('click', () => exitCharPeek()));
+
+        decorateAllCharRows();
+        return true;
+    }
+
+    function applyCharOrganizer() {
+        if (settings.charOrganizerEnabled !== true) {
+            const wasPeeking = document.body.classList.contains(CHAR_PEEK_CLASS);
+            document.body.classList.remove(CHAR_ON_CLASS);
+            document.body.classList.remove(CHAR_SWITCHING_CLASS);
+            const listBlock = byId('rm_characters_block');
+            if (listBlock) {
+                listBlock.style.removeProperty('opacity');
+                listBlock.style.removeProperty('transition');
+            }
+            removeCharHeader();
+            removeCharQuickControls();
+            resetAllCharTagLimits();
+            exitCharPeek();
+            closeMenus();
+            // 如果正好停在只读预览编辑里，关掉功能时回到列表，避免留下指向非当前角色的原生编辑页。
+            if (wasPeeking) byId('rm_button_characters')?.click();
+            return;
+        }
+
+        if (!installCharOrganizer()) {
+            console.warn(LOG, '未找到原生角色管理面板锚点，暂时无法启用角色界面整理');
+            return;
+        }
+
+        document.body.classList.add(CHAR_ON_CLASS);
+        ensureCharHeader();
+        ensureCharQuickControls();
+        loadNativeCharModules();
+        decorateAllCharRows();
+    }
+
+    /* ==================================================
        8. 启动
        ================================================== */
 
+    let eventsBound = false;
+
     function bindEvents() {
+        if (eventsBound) return;
+        eventsBound = true;
         const ctx = getCtx();
         const events = ctx?.eventTypes;
         const source = ctx?.eventSource;
@@ -1440,17 +2771,27 @@
             on('CHAT_CHANGED', () => repaint(200));
             on('SETTINGS_LOADED', () => {
                 loadSettings();
-                applySortValue();
-                reload(120);
+                syncSettingsPanel();
+                applyUserOrganizer();
+                applyCharOrganizer();
+                applyKeyboardHelper();
             });
-            on('APP_READY', () => reload(200));
+            on('APP_READY', () => {
+                applyUserOrganizer();
+                applyCharOrganizer();
+                applyKeyboardHelper();
+            });
         }
 
         const button = byId('persona-management-button');
         button?.addEventListener('click', (event) => {
             if (event.target.closest('#PersonaManagement')) return;
             window.setTimeout(() => {
-                if (!panel()?.classList.contains('openDrawer')) return;
+                if (!panel()?.classList.contains('openDrawer')) {
+                    closeSettingsPanel({ restoreFocus: false });
+                    return;
+                }
+                if (settings.userOrganizerEnabled !== true) return;
                 setView('list');
                 reload(60);
             }, 0);
@@ -1501,7 +2842,9 @@
         }, { passive: true });
 
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') closeMenus();
+            if (event.key !== 'Escape') return;
+            closeMenus();
+            closeSettingsPanel();
         });
 
         window.addEventListener('resize', () => syncNarrowClass());
@@ -1519,36 +2862,87 @@
         if (sort && sort.value !== settings.sort) sort.value = settings.sort;
     }
 
-    function boot() {
-        const ctx = getCtx();
-        if (!ctx || typeof ctx.saveSettingsDebounced !== 'function') return false;
+    function teardownUserOrganizer() {
+        document.body.classList.remove('charta-user-on');
+        byId('charta-list-root')?.remove();
+        byId('charta-back')?.remove();
+        byId('charta-pager')?.remove();
+        panel()?.querySelector('.charta-ver')?.remove();
 
+        const block = byId('persona-management-block');
+        block?.querySelector('.persona_management_left_column')?.style.removeProperty('display');
+        block?.querySelector('.persona_management_right_column')?.style.removeProperty('display');
+        const title = titleNode();
+        if (title && userTitleOriginal) title.textContent = userTitleOriginal;
+
+        if (nativeListObserver) {
+            nativeListObserver.disconnect();
+            nativeListObserver = null;
+        }
+    }
+
+    function applyUserOrganizer() {
         const block = byId('persona-management-block');
         const left = block?.querySelector('.persona_management_left_column');
         const right = block?.querySelector('.persona_management_right_column');
         const nativeList = byId('user_avatar_block');
 
         if (!block || !left || !right || !nativeList) {
-            console.warn(LOG, '未找到原生用户设定面板锚点，放弃接管');
+            console.warn(LOG, '未找到原生用户设定面板锚点，跳过用户设定接管');
+            document.body.classList.remove('charta-user-on');
+            teardownUserOrganizer();
+            return false;
+        }
+
+        if (settings.userOrganizerEnabled !== true) {
+            // 设置入口/设置面板不跟用户界面整理一起隐藏，否则关掉后无法再打开。
+            installSettingsEntry();
+            teardownUserOrganizer();
             return true;
         }
 
         if (!bound) {
-            loadSettings();
             injectChrome(left, right);
             watchNativePersonaEditor();
             watchNativeAvatarList();
             takeoverControls();
-            bindEvents();
             syncNarrowClass();
             setView('list');
             applySortValue();
-            document.body.classList.add('charta-on');
             bound = true;
             console.log(LOG + ' v' + VERSION + ' 已接管用户设定面板');
+        } else {
+            // 之前关过：注入节点已被移除，重新装回即可；监听器仍在，不重复绑定。
+            injectChrome(left, right);
+            watchNativeAvatarList();
+            setView('list');
+            applySortValue();
         }
 
+        document.body.classList.add('charta-on');
+        document.body.classList.add('charta-user-on');
         reload(60);
+        return true;
+    }
+
+    let keyboardGuardModule = null;
+
+    function applyKeyboardHelper() {
+        keyboardGuardModule?.setEnabled?.(settings.keyboardHelperEnabled === true);
+    }
+
+    function boot() {
+        const ctx = getCtx();
+        if (!ctx || typeof ctx.saveSettingsDebounced !== 'function') return false;
+
+        loadSettings();
+        // charta-on 是扩展公共作用域；用户界面是否接管由 charta-user-on 单独控制。
+        document.body.classList.add('charta-on');
+        syncNarrowClass();
+        bindEvents();
+        applyUserOrganizer();
+        applyCharOrganizer();
+        applyKeyboardHelper();
         return true;
     }
 
@@ -1574,7 +2968,11 @@
     // 移动端键盘辅助：独立于 boot()/bindEvents()，不依赖 Charta DOM。
     // 只处理 CHAT_LOADED 后原生对 #send_textarea 的自动聚焦。
     import('./keyboard-guard.js')
-        .then((module) => module.install())
+        .then((module) => {
+            keyboardGuardModule = module;
+            module.install();
+            module.setEnabled?.(settings.keyboardHelperEnabled === true);
+        })
         .catch((error) => console.warn(LOG, '键盘辅助模块加载失败', error));
 
     if (document.readyState === 'loading') {

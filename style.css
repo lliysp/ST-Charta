@@ -1,20 +1,21 @@
 /* ==================================================
    ST-Charta — 用户设定整理
-   所有样式都以 body.charta-on 为前缀，
+   用户列表样式以 body.charta-on.charta-user-on 为前缀，
+   公共设置 / 角色样式以 body.charta-on 为前缀；
    脚本没跑起来时原生面板完全不受影响。
    ================================================== */
 
 /* 原生列表与原生分页由自建列表取代 */
-body.charta-on #PersonaManagement #user_avatar_block,
-body.charta-on #PersonaManagement #persona_pagination_container {
+body.charta-on.charta-user-on #PersonaManagement #user_avatar_block,
+body.charta-on.charta-user-on #PersonaManagement #persona_pagination_container {
     display: none !important;
 }
 
-body.charta-on #PersonaManagement {
+body.charta-on.charta-user-on #PersonaManagement {
     container-type: inline-size;
 }
 
-body.charta-on #PersonaManagement .charta-list-root {
+body.charta-on.charta-user-on #PersonaManagement .charta-list-root {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -23,7 +24,7 @@ body.charta-on #PersonaManagement .charta-list-root {
     margin-top: 6px;
 }
 
-body.charta-on #PersonaManagement .charta-head {
+body.charta-on.charta-user-on #PersonaManagement .charta-head {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -31,14 +32,14 @@ body.charta-on #PersonaManagement .charta-head {
     flex: 0 0 auto;
 }
 
-body.charta-on #PersonaManagement .charta-ver {
+body.charta-on.charta-user-on #PersonaManagement .charta-ver {
     align-self: center;
     font-size: calc(var(--mainFontSize) * 0.6);
     opacity: 0.35;
     margin-left: 4px;
 }
 
-body.charta-on #PersonaManagement .charta-head-btn {
+body.charta-on.charta-user-on #PersonaManagement .charta-head-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -53,18 +54,18 @@ body.charta-on #PersonaManagement .charta-head-btn {
     transition: opacity var(--animation-duration) ease-in-out;
 }
 
-body.charta-on #PersonaManagement .charta-head-btn:hover {
+body.charta-on.charta-user-on #PersonaManagement .charta-head-btn:hover {
     opacity: 1;
 }
 
-body.charta-on #PersonaManagement .charta-count {
+body.charta-on.charta-user-on #PersonaManagement .charta-count {
     margin-left: auto;
     font-size: calc(var(--mainFontSize) * 0.8);
     opacity: 0.45;
     white-space: nowrap;
 }
 
-body.charta-on #PersonaManagement .charta-persona-list {
+body.charta-on.charta-user-on #PersonaManagement .charta-persona-list {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
@@ -73,13 +74,13 @@ body.charta-on #PersonaManagement .charta-persona-list {
     border-top: 1px solid var(--SmartThemeBorderColor);
 }
 
-body.charta-on #PersonaManagement .charta-persona-list::-webkit-scrollbar {
+body.charta-on.charta-user-on #PersonaManagement .charta-persona-list::-webkit-scrollbar {
     width: 6px;
 }
 
 /* ---------------- 文件夹头 ---------------- */
 
-body.charta-on #PersonaManagement .charta-folder {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -92,45 +93,45 @@ body.charta-on #PersonaManagement .charta-folder {
     user-select: none;
 }
 
-body.charta-on #PersonaManagement .charta-folder.is-star {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder.is-star {
     color: var(--golden);
     opacity: 1;
 }
 
-body.charta-on #PersonaManagement .charta-folder.is-loose {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder.is-loose {
     opacity: 0.6;
 }
 
-body.charta-on #PersonaManagement .charta-folder.is-drop {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder.is-drop {
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, transparent);
     border-bottom-style: solid;
 }
 
-body.charta-on #PersonaManagement .charta-folder-mark {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder-mark {
     font-size: 0.85em;
     opacity: 0.8;
 }
 
-body.charta-on #PersonaManagement .charta-folder-name {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder-name {
     flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-body.charta-on #PersonaManagement .charta-folder-count {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder-count {
     font-size: 0.78em;
     opacity: 0.5;
 }
 
-body.charta-on #PersonaManagement .charta-folder-actions {
+body.charta-on.charta-user-on #PersonaManagement .charta-folder-actions {
     display: flex;
     gap: 2px;
 }
 
 /* ---------------- 人设行 ---------------- */
 
-body.charta-on #PersonaManagement .charta-row {
+body.charta-on.charta-user-on #PersonaManagement .charta-row {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -145,20 +146,20 @@ body.charta-on #PersonaManagement .charta-row {
         background-color var(--animation-duration) ease-in-out;
 }
 
-body.charta-on #PersonaManagement .charta-row:hover {
+body.charta-on.charta-user-on #PersonaManagement .charta-row:hover {
     border-color: var(--SmartThemeQuoteColor);
 }
 
-body.charta-on #PersonaManagement .charta-row.is-current {
+body.charta-on.charta-user-on #PersonaManagement .charta-row.is-current {
     border-left-color: var(--SmartThemeQuoteColor);
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
 }
 
-body.charta-on #PersonaManagement .charta-row.is-dragging {
+body.charta-on.charta-user-on #PersonaManagement .charta-row.is-dragging {
     opacity: 0.5;
 }
 
-body.charta-on #PersonaManagement .charta-ava {
+body.charta-on.charta-user-on #PersonaManagement .charta-ava {
     width: 42px;
     height: 42px;
     flex: 0 0 42px;
@@ -167,26 +168,26 @@ body.charta-on #PersonaManagement .charta-ava {
     background: var(--grey30);
 }
 
-body.charta-on #PersonaManagement .charta-main {
+body.charta-on.charta-user-on #PersonaManagement .charta-main {
     flex: 1 1 auto;
     min-width: 0;
 }
 
-body.charta-on #PersonaManagement .charta-name-line {
+body.charta-on.charta-user-on #PersonaManagement .charta-name-line {
     display: flex;
     align-items: baseline;
     gap: 6px;
     min-width: 0;
 }
 
-body.charta-on #PersonaManagement .charta-name {
+body.charta-on.charta-user-on #PersonaManagement .charta-name {
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-body.charta-on #PersonaManagement .charta-title {
+body.charta-on.charta-user-on #PersonaManagement .charta-title {
     font-size: 0.75em;
     opacity: 0.55;
     overflow: hidden;
@@ -194,7 +195,7 @@ body.charta-on #PersonaManagement .charta-title {
     white-space: nowrap;
 }
 
-body.charta-on #PersonaManagement .charta-sub {
+body.charta-on.charta-user-on #PersonaManagement .charta-sub {
     font-size: calc(var(--mainFontSize) * 0.76);
     opacity: 0.55;
     margin-top: 2px;
@@ -203,18 +204,18 @@ body.charta-on #PersonaManagement .charta-sub {
     white-space: nowrap;
 }
 
-body.charta-on #PersonaManagement .charta-sub.is-empty {
+body.charta-on.charta-user-on #PersonaManagement .charta-sub.is-empty {
     opacity: 0.3;
 }
 
-body.charta-on #PersonaManagement .charta-actions {
+body.charta-on.charta-user-on #PersonaManagement .charta-actions {
     display: flex;
     align-items: center;
     gap: 2px;
     flex: 0 0 auto;
 }
 
-body.charta-on #PersonaManagement .charta-icon-btn {
+body.charta-on.charta-user-on #PersonaManagement .charta-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -232,21 +233,21 @@ body.charta-on #PersonaManagement .charta-icon-btn {
         background-color var(--animation-duration) ease-in-out;
 }
 
-body.charta-on #PersonaManagement .charta-icon-btn:hover {
+body.charta-on.charta-user-on #PersonaManagement .charta-icon-btn:hover {
     opacity: 1;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
 }
 
-body.charta-on #PersonaManagement .charta-icon-btn.is-danger:hover {
+body.charta-on.charta-user-on #PersonaManagement .charta-icon-btn.is-danger:hover {
     color: #ff6b6b;
 }
 
-body.charta-on #PersonaManagement .charta-star.is-on {
+body.charta-on.charta-user-on #PersonaManagement .charta-star.is-on {
     color: var(--golden);
     opacity: 1;
 }
 
-body.charta-on #PersonaManagement .charta-link {
+body.charta-on.charta-user-on #PersonaManagement .charta-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -255,14 +256,14 @@ body.charta-on #PersonaManagement .charta-link {
     opacity: 0.2;
 }
 
-body.charta-on #PersonaManagement .charta-link.is-on {
+body.charta-on.charta-user-on #PersonaManagement .charta-link.is-on {
     opacity: 0.8;
     color: var(--SmartThemeQuoteColor);
 }
 
 /* ---------------- 新建 ---------------- */
 
-body.charta-on #PersonaManagement .charta-add {
+body.charta-on.charta-user-on #PersonaManagement .charta-add {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -276,46 +277,46 @@ body.charta-on #PersonaManagement .charta-add {
     cursor: pointer;
 }
 
-body.charta-on #PersonaManagement .charta-add:hover {
+body.charta-on.charta-user-on #PersonaManagement .charta-add:hover {
     opacity: 1;
     border-color: var(--SmartThemeQuoteColor);
 }
 
-body.charta-on #PersonaManagement .charta-empty-note {
+body.charta-on.charta-user-on #PersonaManagement .charta-empty-note {
     padding: 14px 6px;
     font-size: calc(var(--mainFontSize) * 0.85);
     opacity: 0.5;
     text-align: center;
 }
 
-body.charta-on #PersonaManagement .charta-load-hint {
+body.charta-on.charta-user-on #PersonaManagement .charta-load-hint {
     padding: 10px 6px 14px;
     text-align: center;
     font-size: calc(var(--mainFontSize) * 0.78);
     opacity: 0.45;
 }
 
-body.charta-on #PersonaManagement .charta-pager {
+body.charta-on.charta-user-on #PersonaManagement .charta-pager {
     font-size: calc(var(--mainFontSize) * 0.78);
     opacity: 0.6;
     white-space: nowrap;
     margin: 0 4px;
 }
 
-body.charta-on #PersonaManagement .charta-pager.is-hidden {
+body.charta-on.charta-user-on #PersonaManagement .charta-pager.is-hidden {
     display: none;
 }
 
 /* ---------------- 网格模式 ---------------- */
 
-body.charta-on #PersonaManagement .charta-persona-list.charta-grid {
+body.charta-on.charta-user-on #PersonaManagement .charta-persona-list.charta-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 7px;
     align-content: start;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-row {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-row {
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
@@ -323,28 +324,28 @@ body.charta-on #PersonaManagement .charta-grid .charta-row {
     padding: 8px;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-ava {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-ava {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
     flex: unset;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-main {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-main {
     order: 2;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-sub {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-sub {
     display: none;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-actions {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-actions {
     order: 3;
     justify-content: space-between;
 }
 
-body.charta-on #PersonaManagement .charta-grid .charta-folder,
-body.charta-on #PersonaManagement .charta-grid .charta-add {
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-folder,
+body.charta-on.charta-user-on #PersonaManagement .charta-grid .charta-add {
     grid-column: 1 / -1;
 }
 
@@ -401,7 +402,7 @@ body.charta-on #PersonaManagement .charta-grid .charta-add {
 
 /* ---------------- 返回条（仅窄屏可见） ---------------- */
 
-body.charta-on #PersonaManagement .charta-back {
+body.charta-on.charta-user-on #PersonaManagement .charta-back {
     display: none;
 }
 
@@ -414,27 +415,27 @@ body.charta-on #PersonaManagement .charta-back {
    不用媒体查询，避免 JS 判定与 CSS 判定打架。
    ================================================== */
 
-body.charta-on.charta-narrow #PersonaManagement.openDrawer {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement.openDrawer {
     height: calc(100dvh - 45px);
     max-height: calc(100dvh - 45px);
     overflow: hidden;
 }
 
-body.charta-on.charta-narrow #PersonaManagement > .flex-container {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement > .flex-container {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
 }
 
-body.charta-on.charta-narrow #PersonaManagement > .flex-container > .flex-container:not(#persona-management-block) {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement > .flex-container > .flex-container:not(#persona-management-block) {
     flex: 0 0 auto;
     flex-wrap: wrap;
     row-gap: 4px;
 }
 
 /* 两列都绝对定位：谁显示谁铺满，互不挤位 */
-body.charta-on.charta-narrow #PersonaManagement #persona-management-block {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona-management-block {
     position: relative;
     display: block;
     flex: 1 1 auto;
@@ -443,8 +444,8 @@ body.charta-on.charta-narrow #PersonaManagement #persona-management-block {
     height: auto;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .persona_management_left_column,
-body.charta-on.charta-narrow #PersonaManagement .persona_management_right_column {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_left_column,
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_right_column {
     position: absolute;
     inset: 0;
     width: auto;
@@ -456,13 +457,13 @@ body.charta-on.charta-narrow #PersonaManagement .persona_management_right_column
     padding-bottom: 20px;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .persona_management_left_column {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_left_column {
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .persona_management_left_column > .flex-container {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_left_column > .flex-container {
     flex: 0 0 auto;
     flex-wrap: wrap;
     row-gap: 6px;
@@ -470,44 +471,44 @@ body.charta-on.charta-narrow #PersonaManagement .persona_management_left_column 
     background: var(--SmartThemeBlurTintColor);
 }
 
-body.charta-on.charta-narrow #PersonaManagement[data-charta-view="list"] .persona_management_right_column {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement[data-charta-view="list"] .persona_management_right_column {
     display: none !important;
 }
 
-body.charta-on.charta-narrow #PersonaManagement[data-charta-view="edit"] .persona_management_left_column {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement[data-charta-view="edit"] .persona_management_left_column {
     display: none !important;
 }
 
 /* 列表视图：工具条固定，只有列表滚动 */
-body.charta-on.charta-narrow #PersonaManagement .charta-list-root {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-list-root {
     max-height: none;
     flex: 1 1 auto;
     margin-top: 4px;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .charta-row {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-row {
     padding: 9px 10px;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .charta-ava {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-ava {
     width: 46px;
     height: 46px;
     flex-basis: 46px;
 }
 
 /* 手机上加粗可点区域，减少误触到卡片 */
-body.charta-on.charta-narrow #PersonaManagement .charta-icon-btn {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-icon-btn {
     width: 30px;
     height: 30px;
     font-size: 0.85em;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .charta-actions {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-actions {
     gap: 3px;
 }
 
 /* 编辑视图：返回条吸顶 */
-body.charta-on.charta-narrow #PersonaManagement .charta-back {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-back {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -524,43 +525,43 @@ body.charta-on.charta-narrow #PersonaManagement .charta-back {
     cursor: pointer;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .charta-back:hover {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-back:hover {
     opacity: 1;
 }
 
 /* 标题栏改成「当前人设 …… 名字」一行 */
-body.charta-on.charta-narrow #PersonaManagement .persona_management_current_persona {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_current_persona {
     position: relative;
 }
 
-body.charta-on.charta-narrow #PersonaManagement #persona_controls {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona_controls {
     flex-wrap: nowrap;
     gap: 4px;
     justify-content: flex-start;
     align-items: center;
 }
 
-body.charta-on.charta-narrow #PersonaManagement #persona_controls .persona_controls_buttons_block {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona_controls .persona_controls_buttons_block {
     justify-content: flex-start;
     flex: 0 0 auto;
     gap: 2px;
 }
 
-body.charta-on.charta-narrow #PersonaManagement #persona_controls > label {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona_controls > label {
     flex: 1 1 auto;
     min-width: 0;
     max-width: 160px;
     height: auto;
 }
 
-body.charta-on.charta-narrow #PersonaManagement #persona_controls > label select {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona_controls > label select {
     width: 100%;
     height: auto;
     padding: 4px 6px;
     font-size: calc(var(--mainFontSize) * 0.82);
 }
 
-body.charta-on.charta-narrow #PersonaManagement #persona_controls #your_name {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement #persona_controls #your_name {
     position: absolute;
     top: 0;
     right: 4px;
@@ -574,6 +575,831 @@ body.charta-on.charta-narrow #PersonaManagement #persona_controls #your_name {
     opacity: 0.9;
 }
 
-body.charta-on.charta-narrow #PersonaManagement .persona_management_current_persona > h4:first-child {
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .persona_management_current_persona > h4:first-child {
     padding-right: 40%;
+}
+
+/* ==================================================
+   设置入口与设置面板
+   ================================================== */
+
+/* 「用户设定管理」六个字本身是设置入口 */
+body.charta-on #PersonaManagement .charta-settings-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-settings-entry::after {
+    content: "\f013";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: 0.62em;
+    opacity: 0.3;
+    transition: opacity var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-settings-entry:hover,
+body.charta-on #PersonaManagement .charta-settings-entry:focus-visible {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 10%, transparent);
+    outline: none;
+}
+
+body.charta-on #PersonaManagement .charta-settings-entry:hover::after,
+body.charta-on #PersonaManagement .charta-settings-entry:focus-visible::after {
+    opacity: 0.85;
+}
+
+/* 打开设置时锁住抽屉滚动，面板盖住整块内容 */
+body.charta-on #PersonaManagement.charta-settings-open {
+    overflow: hidden;
+}
+
+body.charta-on #PersonaManagement .charta-settings-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 3500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: rgba(0, 0, 0, 0.45);
+    overscroll-behavior: contain;
+}
+
+body.charta-on #PersonaManagement .charta-settings-panel.is-open {
+    display: flex;
+}
+
+body.charta-on #PersonaManagement .charta-settings-card {
+    width: min(370px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 14px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 10px;
+    background: var(--SmartThemeBlurTintColor);
+    color: var(--SmartThemeBodyColor);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(12px);
+}
+
+body.charta-on #PersonaManagement .charta-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+body.charta-on #PersonaManagement .charta-settings-title {
+    font-size: calc(var(--mainFontSize) * 1.02);
+    font-weight: 600;
+}
+
+body.charta-on #PersonaManagement .charta-settings-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.6;
+    font-size: 0.95em;
+    cursor: pointer;
+    transition: opacity var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-settings-close:hover,
+body.charta-on #PersonaManagement .charta-settings-close:focus-visible {
+    opacity: 1;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    outline: none;
+}
+
+body.charta-on #PersonaManagement .charta-settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+body.charta-on #PersonaManagement .charta-setting-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
+    color: inherit;
+    font: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-setting-row:hover,
+body.charta-on #PersonaManagement .charta-setting-row:focus-visible {
+    border-color: var(--SmartThemeQuoteColor);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+    outline: none;
+}
+
+body.charta-on #PersonaManagement .charta-setting-row.is-on {
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 45%, var(--SmartThemeBorderColor));
+}
+
+body.charta-on #PersonaManagement .charta-setting-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+body.charta-on #PersonaManagement .charta-setting-label {
+    font-size: calc(var(--mainFontSize) * 0.95);
+    font-weight: 600;
+}
+
+body.charta-on #PersonaManagement .charta-setting-hint {
+    overflow: hidden;
+    font-size: calc(var(--mainFontSize) * 0.76);
+    opacity: 0.55;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.charta-on #PersonaManagement .charta-switch {
+    position: relative;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 24px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
+    transition: background-color var(--animation-duration) ease-in-out,
+        border-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--SmartThemeBodyColor);
+    opacity: 0.75;
+    transition: transform var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out,
+        opacity var(--animation-duration) ease-in-out;
+}
+
+body.charta-on #PersonaManagement .charta-setting-row.is-on .charta-switch {
+    border-color: var(--SmartThemeQuoteColor);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 72%, transparent);
+}
+
+body.charta-on #PersonaManagement .charta-setting-row.is-on .charta-switch-knob {
+    transform: translateX(18px);
+    background: #fff;
+    opacity: 1;
+}
+
+body.charta-on #PersonaManagement .charta-settings-foot {
+    margin-top: 8px;
+    font-size: calc(var(--mainFontSize) * 0.72);
+    opacity: 0.45;
+    text-align: right;
+}
+
+/* 手机：入口与开关行保持至少 44px 的可点高度 */
+body.charta-on.charta-narrow #PersonaManagement .charta-settings-entry {
+    min-height: 44px;
+    padding: 10px 8px;
+}
+
+body.charta-on.charta-narrow #PersonaManagement .charta-settings-panel {
+    padding: 10px;
+}
+
+body.charta-on.charta-narrow #PersonaManagement .charta-settings-card {
+    width: 100%;
+}
+
+body.charta-on.charta-narrow #PersonaManagement .charta-setting-row {
+    min-height: 56px;
+    padding: 10px 12px;
+}
+
+body.charta-on.charta-narrow #PersonaManagement .charta-settings-close {
+    width: 44px;
+    height: 44px;
+}
+
+/* ==================================================
+   角色界面整理
+   ================================================== */
+
+/* 切换角色的一小段时间内关闭菜单/面板的淡入和高度动画，避免列表在切角色时闪一下。
+   只在 ⇄ 切换期间存在，普通点行 / 原生菜单切换仍保留原动画。 */
+body.charta-char-switching #right-nav-panel,
+body.charta-char-switching #rm_characters_block,
+body.charta-char-switching #rm_ch_create_block {
+    transition: none !important;
+}
+
+body.charta-char-switching #rm_characters_block {
+    display: flex !important;
+    opacity: 1 !important;
+}
+
+body.charta-char-switching #rm_ch_create_block {
+    display: none !important;
+}
+
+/* 标签/群组筛选切换时，去掉面板高度与列表淡入动画，避免筛选瞬间闪一下 */
+body.charta-char-filtering #right-nav-panel {
+    transition: none !important;
+}
+
+body.charta-char-filtering #rm_characters_block,
+body.charta-char-filtering #rm_print_characters_block {
+    opacity: 1 !important;
+}
+
+/* 去掉原生顶部「锁定 / 列表 / 热换 / 当前角色」区，换成一行标题 */
+body.charta-on.charta-char-on #CharListButtonAndHotSwaps {
+    display: none !important;
+}
+
+/* 原生总 Token 计数保留在右上角；只隐藏重复的当前角色标题 */
+body.charta-on.charta-char-on #rm_PinAndTabs {
+    display: flex !important;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 5;
+    gap: 0;
+    padding: 0;
+    pointer-events: none;
+}
+
+body.charta-on.charta-char-on #rm_PinAndTabs #rm_button_selected_ch {
+    display: none !important;
+}
+
+body.charta-on.charta-char-on #rm_PinAndTabs #right-nav-panel-tabs {
+    width: auto;
+    justify-content: flex-end;
+    overflow: visible;
+}
+
+body.charta-on.charta-char-on #rm_PinAndTabs #result_info {
+    pointer-events: auto;
+}
+
+body.charta-on.charta-char-on #charta-char-head {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 1px 4px 7px;
+}
+
+/* 标题本身就是返回列表入口，不再单独放在右侧 */
+body.charta-on.charta-char-on #charta-char-head .charta-char-head-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    margin-left: -4px;
+    padding: 4px 7px;
+    border: none;
+    border-radius: 7px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: calc(var(--mainFontSize) * 1.08);
+    font-weight: 600;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on.charta-char-on #charta-char-head .charta-char-head-title i {
+    font-size: 0.82em;
+    opacity: 0.55;
+}
+
+body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:hover,
+body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:focus-visible {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    outline: none;
+}
+
+/* 第二行只保留普通标签；收藏 / 文件夹 / 清除筛选 / 群组 / 标签控制不再留在标签行 */
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .filterByFavorites,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .filterByFolder,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .clearAllFilters,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .filterByGroups,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .manageTags,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .showTagList,
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_bogus_drilldown {
+    display: none !important;
+}
+
+/* 未选标签压暗，选中标签保持原色并加主题色描边，拉开两者区别 */
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .tag:not(.selected):not(.excluded):not(:hover) {
+    opacity: 0.4;
+    filter: brightness(0.7) saturate(0.55);
+}
+
+body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .tag.selected {
+    opacity: 1 !important;
+    filter: none !important;
+    border-color: var(--SmartThemeQuoteColor);
+    box-shadow: 0 0 0 2px var(--SmartThemeQuoteColor),
+        0 1px 4px color-mix(in srgb, var(--black50a) 70%, transparent);
+}
+
+/* 群组 / 管理标签 / 标签筛选开关移到第一行，缩短 A-Z 让出位置 */
+body.charta-on.charta-char-on .charta-char-quick {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+body.charta-on.charta-char-on .charta-char-quick-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--mainFontSize) * 1.7);
+    height: calc(var(--mainFontSize) * 1.7);
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    opacity: 0.65;
+    font-size: 0.86em;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out,
+        color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on.charta-char-on .charta-char-quick-btn:hover,
+body.charta-on.charta-char-on .charta-char-quick-btn:focus-visible {
+    opacity: 1;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    outline: none;
+}
+
+body.charta-on.charta-char-on .charta-char-quick-btn.is-on {
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 14%, transparent);
+}
+
+body.charta-on.charta-char-on #character_sort_order {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 76px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #character_sort_order {
+    min-width: 64px;
+}
+
+/* 角色平铺成行；文件夹行按需求不显示 */
+body.charta-on.charta-char-on #rm_print_characters_block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .bogus_folder_select {
+    display: none !important;
+}
+
+body.charta-on.charta-char-on #charListGridToggle {
+    display: none !important;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 56px;
+    padding: 7px 9px;
+    margin: 0;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-left: 2px solid transparent;
+    border-radius: 9px;
+    background: var(--SmartThemeBlurTintColor);
+    box-sizing: border-box;
+    overflow: hidden;
+    transition: border-color var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row:hover {
+    border-color: var(--SmartThemeQuoteColor);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 6%, var(--SmartThemeBlurTintColor));
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is-current {
+    order: -2;
+    border-left-color: var(--SmartThemeQuoteColor);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
+}
+
+/* 选中的群组也放到最上面，替代被去掉的顶部“当前角色”区 */
+body.charta-on.charta-char-on #rm_print_characters_block .group_select.is-current {
+    order: -2;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
+    box-shadow: inset 2px 0 0 var(--SmartThemeQuoteColor);
+}
+
+/* 星标在原生收藏之外，再做一次当前页内的视觉置顶（不改原生排序 / 分页数据） */
+body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is_fav {
+    order: -1;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .avatar {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .character_select_container {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    max-width: none;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .character_name_block {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 40%;
+    margin: 0;
+    gap: 4px;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .ch_name {
+    max-width: 100%;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .ch_description,
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .character_version,
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .ch_avatar_url,
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .ch_additional_info,
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .ch_fav_icon {
+    display: none !important;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .tags.tags_inline {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    flex: 1 1 auto;
+    flex-basis: auto;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow: hidden;
+    opacity: 0.85;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .tags_inline .tag {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 140px;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .tags_inline .tag_name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .charta-tag-more {
+    flex: 0 0 auto;
+    border-color: var(--SmartThemeBorderColor);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    color: var(--SmartThemeBodyColor);
+    opacity: 1;
+    font-weight: 600;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row.is_fav .ch_name {
+    color: var(--golden);
+}
+
+/* 功能关闭时，已经注入的原生行按钮必须隐藏 */
+#rm_print_characters_block .charta-char-actions {
+    display: none;
+}
+
+/* 四个图标单独成组，和行点击区隔开 */
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--SmartThemeBodyColor);
+    opacity: 0.5;
+    font-size: 0.8em;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity var(--animation-duration) ease-in-out,
+        background-color var(--animation-duration) ease-in-out,
+        color var(--animation-duration) ease-in-out;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:hover,
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:focus-visible {
+    opacity: 1;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    outline: none;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-star.is-on {
+    color: var(--golden);
+    opacity: 1;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-world.is-on {
+    color: var(--SmartThemeQuoteColor);
+    opacity: 1;
+}
+
+/* 群组行保留原生行为，但宽度跟着行列表走 */
+body.charta-on.charta-char-on #rm_print_characters_block .group_select {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    align-items: center;
+    flex-direction: row;
+}
+
+/* 批量编辑 / 群组成员选择时不干扰原生选择 */
+body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .charta-char-actions,
+body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .charta-char-actions {
+    display: none !important;
+}
+
+body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .character_select.charta-char-row.is_fav,
+body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .character_select.charta-char-row.is_fav,
+body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .character_select.charta-char-row.is-current,
+body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .character_select.charta-char-row.is-current,
+body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .group_select.is-current,
+body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .group_select.is-current {
+    order: 0;
+}
+
+/* ⋯ 菜单：删除项常驻红色，并与上面动作拉开距离 */
+.charta-menu-item.is-danger {
+    color: #ff6b6b;
+}
+
+.charta-menu-gap {
+    height: 8px;
+}
+
+/* ---------------- 编辑页角色名 ---------------- */
+
+.charta-char-edit-name {
+    margin: 2px 0 8px;
+    font-size: calc(var(--mainFontSize) * 1.12);
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+/* ---------------- 世界书浮层 ---------------- */
+
+.charta-world-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(520px, 100%);
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+.charta-book-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.charta-book-title {
+    font-size: calc(var(--mainFontSize) * 0.9);
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.charta-book-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    max-height: 30vh;
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 4%, transparent);
+}
+
+.charta-book-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.charta-book-row:hover {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 10%, transparent);
+}
+
+.charta-book-row input {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--SmartThemeQuoteColor);
+}
+
+.charta-book-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.charta-book-empty {
+    padding: 10px;
+    font-size: calc(var(--mainFontSize) * 0.85);
+    opacity: 0.5;
+}
+
+.charta-confirm-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.charta-confirm-check input {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #ff6b6b;
+}
+
+body.charta-on.charta-char-on.charta-narrow #charta-char-head {
+    padding: 1px 2px 5px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #charta-char-head .charta-char-head-title {
+    min-height: 40px;
+    padding: 6px 7px;
+}
+
+/* 手机：名字和标签改成上下两行，标签占满文字列；按钮间距收紧但仍保留独立热区 */
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .character_select.charta-char-row {
+    gap: 7px;
+    min-height: 64px;
+    padding: 8px 9px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .avatar {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .character_select_container {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .character_name_block {
+    width: 100%;
+    max-width: 100%;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .tags.tags_inline {
+    width: 100%;
+    flex: 0 1 auto;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .tags_inline .tag {
+    max-width: 100%;
+    padding: 0 2px;
+    font-size: calc(var(--mainFontSize) * 0.72);
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-row .charta-tag-more {
+    flex: 0 0 auto;
+    max-width: none;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-actions {
+    gap: 2px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 0.8em;
+}
+
+body.charta-narrow .charta-world-picker {
+    width: 100%;
+}
+
+body.charta-narrow .charta-book-list {
+    max-height: 24vh;
+}
+
+body.charta-narrow .charta-book-row {
+    min-height: 48px;
 }
