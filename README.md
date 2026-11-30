@@ -87,6 +87,8 @@ public/scripts/extensions/third-party/ST-Charta/
 
 选中人设的方式：往隐藏的 `#user_avatar_block` 里临时插入一个 `.avatar-container[data-avatar-id]` 并 `click()`，让酒馆自己的委托处理器执行完整的 `setUserAvatar`（名字、描述、锁、落盘、toast 全按原生走）。若 400ms 内没有切换成功，自动回退到 `/persona-set mode=lookup "<avatarId>"`。
 
+右上角原生「恢复」不会发 `PERSONA_*` 事件：它直接改 `power_user`，然后只调用 `getUserAvatars()` 重建隐藏的 `#user_avatar_block`。扩展观察这个隐藏列表的重建，所以恢复（以及其它只走原生列表重建的路径）完成后自建列表会立刻同步，不用按 F5。
+
 ---
 
 ## 移动端键盘辅助（keyboard-guard.js）
@@ -120,7 +122,7 @@ public/scripts/extensions/third-party/ST-Charta/
 - 窄屏两屏模式由 JS 判定后给 `<body>` 打 `.charta-narrow`，且**显隐直接写成内联 `!important`**，不依赖样式表是否命中或被缓存；两列在窄屏下都是 `position: absolute; inset: 0`，谁显示谁铺满，不参与 flex 宽度计算。
 - 判定阈值：视口 ≤1000px，或触摸设备（`coarse` / `maxTouchPoints > 0`）≤1400px，避免手机布局视口被算大后两屏模式不触发。
 - 下拉菜单挂在抽屉内部（`.openDrawer` 的后代），并在自身 `touchstart` / `mousedown` 上阻止冒泡。酒馆在 `<html>` 上监听这两个事件，点到抽屉之外就会把整个抽屉收起——菜单若挂在 `body`，点菜单项会被当成「点了外面」，抽屉先收起来、事件才迟到。
-- 标题右侧有一个很淡的版本标签：`v1.1.6 · 双屏` / `v1.1.6 · 单页`。悬停能看到当前判定用的宽度、`coarse`、`touch` 值，用来确认手机加载到的是哪一版、走的是哪套布局。
+- 标题右侧有一个很淡的版本标签：`v1.1.7 · 双屏` / `v1.1.7 · 单页`。悬停能看到当前判定用的宽度、`coarse`、`touch` 值，用来确认手机加载到的是哪一版、走的是哪套布局。
 - 原生编辑区只在 `#your_name`、`#persona_connections_list`、`#persona_connections_info_block`、`#persona_connections_buttons` 这几个局部节点上挂 `MutationObserver`，不监听 `body` / 文档，也不监听自己渲染的列表，因此不会出现「观察 → 刷新 → 再触发观察」的死循环。
 - 列表重绘会保存并恢复滚动位置；搜索 / 排序才主动回到顶部。移动端打开系统相册选择头像期间会暂停列表重绘，避免浏览器把相册取消。
 - 启动先探测 `#persona-management-block`、`.persona_management_left_column`、`.persona_management_right_column`、`#user_avatar_block`；任一缺失就**完全不接管**，控制台警告，原生面板照旧可用。

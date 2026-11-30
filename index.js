@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.1.6';
+    const VERSION = '1.1.7';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -1313,6 +1313,42 @@
         });
     }
 
+    /**
+     * 原生「恢复」不会发 PERSONA_* 事件：
+     * onPersonasRestoreInput() 直接改 power_user.personas / persona_descriptions，
+     * 然后只调用 getUserAvatars() 重建隐藏的 #user_avatar_block。
+     * 所以这里观察隐藏列表的重建，把恢复结果同步进自建列表，不用用户按 F5。
+     *
+     * 只观察 childList：原生分页回调会 $(listId).empty() 后重新 append 卡片。
+     * selectPersona() 临时插入的 .charta-proxy 属于自己人，跳过以免自己触发自己。
+     */
+    let nativeListObserver = null;
+
+    function watchNativeAvatarList() {
+        const nativeList = byId('user_avatar_block');
+        if (!nativeList || nativeListObserver || typeof MutationObserver !== 'function') return;
+
+        const kick = debounce(() => {
+            if (refreshPaused()) return;
+            reload(0);
+        }, 160);
+
+        const isOwnNode = (node) => node instanceof Element && node.classList.contains('charta-proxy');
+
+        nativeListObserver = new MutationObserver((records) => {
+            for (const record of records) {
+                const touched = [...record.addedNodes, ...record.removedNodes]
+                    .some((node) => !isOwnNode(node));
+                if (touched) {
+                    kick();
+                    return;
+                }
+            }
+        });
+
+        nativeListObserver.observe(nativeList, { childList: true });
+    }
+
     function takeoverControls() {
         const ctx = getCtx();
 
@@ -1501,6 +1537,7 @@
             loadSettings();
             injectChrome(left, right);
             watchNativePersonaEditor();
+            watchNativeAvatarList();
             takeoverControls();
             bindEvents();
             syncNarrowClass();
