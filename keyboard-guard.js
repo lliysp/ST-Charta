@@ -261,6 +261,78 @@ export function install() {
         window.setTimeout(bindSearchGuard, 250);
     }
 
+    // ---------- 续写按钮的聚焦抑制 ----------
+    // 酒馆的 INPUT BAR FOCUS-KEEPING LOGIC：点击发送 / 续写 / 重 roll / 扮演后，
+    // 如果输入框曾被聚焦过（S_TAPreviouslyFocused），会把焦点还给 #send_textarea。
+    // 手机上这会让已经收起的键盘再次弹起。这里只处理「续写」，且只在触摸设备生效。
+    const CONTINUE_SELECTOR = '#option_continue, #mes_continue';
+    const CONTINUE_FOCUS_WINDOW_MS = 800;
+
+    let continueClickAt = 0;
+    let textareaTapAfterContinue = false;
+    let continueGuardBound = false;
+    let continueBindAttempts = 0;
+
+    function noteContinuePointer(event) {
+        if (!isEnabled) return;
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        if (target.closest(SEND_TEXTAREA)) {
+            // 续写之后用户自己碰了输入框：这次聚焦是用户意图
+            if (continueClickAt && performance.now() - continueClickAt <= CONTINUE_FOCUS_WINDOW_MS) {
+                textareaTapAfterContinue = true;
+            }
+            return;
+        }
+        if (target.closest(CONTINUE_SELECTOR)) {
+            continueClickAt = performance.now();
+            textareaTapAfterContinue = false;
+        }
+    }
+
+    function bindContinueGuard() {
+        if (continueGuardBound) return;
+
+        const textarea = document.querySelector(SEND_TEXTAREA);
+        if (!(textarea instanceof HTMLElement)) {
+            continueBindAttempts += 1;
+            if (continueBindAttempts < 40) window.setTimeout(bindContinueGuard, 250);
+            return;
+        }
+
+        continueGuardBound = true;
+
+        document.addEventListener('pointerdown', noteContinuePointer, { capture: true, passive: true });
+        document.addEventListener('touchstart', noteContinuePointer, { capture: true, passive: true });
+        // 键盘快捷键 / 脚本触发的续写（如 Alt+Enter、按钮转发）不走 pointerdown，这里补一份
+        document.addEventListener('click', noteContinuePointer, true);
+
+        const shouldSuppress = () => {
+            if (!isEnabled) return false;
+            if (document.activeElement !== textarea) return false;
+            if (!continueClickAt) return false;
+            if (performance.now() - continueClickAt > CONTINUE_FOCUS_WINDOW_MS) return false;
+            // 用户在续写之后自己点过输入框：放行
+            if (textareaTapAfterContinue) return false;
+            if (document.visibilityState !== 'visible') return false;
+            if (document.querySelector('dialog[open]')) return false;
+            return true;
+        };
+
+        textarea.addEventListener('focus', () => {
+            if (!shouldSuppress()) return;
+            // 同步 blur + 两层兜底：和聊天加载那条路径一样，避免键盘已经弹起后才收起来
+            textarea.blur();
+            runMicrotask(() => {
+                if (shouldSuppress()) textarea.blur();
+            });
+            window.setTimeout(() => {
+                if (shouldSuppress()) textarea.blur();
+            }, 0);
+        }, true);
+    }
+
     // 只记录“用户主动输入”的证据；不 preventDefault，不改变焦点。
     const pointerIntent = (event) => {
         if (!isEnabled || !active) return;
@@ -284,6 +356,7 @@ export function install() {
     document.addEventListener('compositionstart', typingIntent, true);
 
     bindSearchGuard();
+    bindContinueGuard();
 
     let attempts = 0;
     const connect = () => {
