@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.4.1';
+    const VERSION = '1.4.2';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -1612,6 +1612,8 @@
     const CHAR_ON_CLASS = 'charta-char-on';
     const CHAR_PEEK_CLASS = 'charta-char-peek';
     const CHAR_SWITCHING_CLASS = 'charta-char-switching';
+    // 只在真正切到「另一个角色」时加：显示「切换中」遮罩、锁住列表，避免连点排队。
+    const CHAR_SWITCH_LOADING_CLASS = 'charta-char-switch-loading';
     const CHAR_ROW_CLASS = 'charta-char-row';
     const CHAR_ACTIONS_CLASS = 'charta-char-actions';
 
@@ -1636,6 +1638,7 @@
     // 用来在切换事务期间把卡片按在旧角色上（见 displayedCurrentCharId）。
     const CHAR_CURRENT_ID = 'charta-char-current';
     const CHAR_CURRENT_LABEL_ID = 'charta-char-current-label';
+    const CHAR_BUSY_ID = 'charta-char-busy';
     let currentCardId = '';
 
     /**
@@ -1919,11 +1922,24 @@
 
         // 放在列表工具栏之上、标题之下：编辑页 / 群组页不显示这一块。
         block.insertBefore(card, byId('charListFixedTop') || block.firstChild);
+
+        // 「切换中」遮罩：覆盖整个列表区（含卡片 / 工具栏 / 分页），切换大聊天时先给反馈。
+        if (!byId(CHAR_BUSY_ID)) {
+            const busy = el('div', 'charta-char-busy');
+            busy.id = CHAR_BUSY_ID;
+            busy.setAttribute('role', 'status');
+            busy.setAttribute('aria-live', 'polite');
+            busy.appendChild(el('i', 'fa-solid fa-spinner'));
+            busy.appendChild(el('span', '', '切换中…'));
+            block.appendChild(busy);
+        }
+
         return card;
     }
 
     function removeCharCurrentCard() {
         byId(CHAR_CURRENT_ID)?.remove();
+        byId(CHAR_BUSY_ID)?.remove();
         currentCardId = '';
     }
 
@@ -2374,6 +2390,29 @@
         }
     }
 
+    /**
+     * 让浏览器先把当前 DOM 画出来（最多等 timeoutMs），再执行可能长时间阻塞主线程的
+     * 原生调用。rAF 之后再排一个 0ms 任务，保证中间至少有一帧被绘制。
+     * 页面在后台时 rAF 不会触发，超时兜底保证切换继续。
+     */
+    function nextPaint(timeoutMs = 120) {
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                window.clearTimeout(timer);
+                resolve();
+            };
+            const timer = window.setTimeout(finish, timeoutMs);
+            if (typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(() => window.setTimeout(finish, 0));
+            } else {
+                finish();
+            }
+        });
+    }
+
     async function switchToChar(id) {
         const ctx = getCtx();
         if (typeof ctx?.selectCharacterById !== 'function') return;
@@ -2383,7 +2422,17 @@
 
         document.body.classList.add(CHAR_SWITCHING_CLASS);
         switchingCharCount += 1;
+
+        // 切到同一角色只会打开编辑页，不显示「切换中」，也不额外让出一帧。
+        const switchingAway = !isCharCurrent(id);
+        if (switchingAway) document.body.classList.add(CHAR_SWITCH_LOADING_CLASS);
+
         const switchToken = beginCharSwitch(id);
+
+        // 原生 selectCharacterById 会同步加载并渲染整段聊天，大聊天可能卡 1~2 秒。
+        // 先把「切换中」画出来再调用原生，卡住期间至少还有反馈，也不会吞掉连点。
+        if (switchingAway) await nextPaint();
+
         try {
             await ctx.selectCharacterById(Number(id));
         } catch (error) {
@@ -2408,6 +2457,7 @@
             // 等原生列表打印/切换完成后再撤掉无动画保护；连续快速切换时由最后一次负责。
             if (switchingCharCount === 0) {
                 document.body.classList.remove(CHAR_SWITCHING_CLASS);
+                document.body.classList.remove(CHAR_SWITCH_LOADING_CLASS);
                 const listBlock = byId('rm_characters_block');
                 listBlock?.style.removeProperty('transition');
             }
@@ -2948,6 +2998,7 @@
             cancelPendingCharSwitch();
             document.body.classList.remove(CHAR_ON_CLASS);
             document.body.classList.remove(CHAR_SWITCHING_CLASS);
+            document.body.classList.remove(CHAR_SWITCH_LOADING_CLASS);
             const listBlock = byId('rm_characters_block');
             if (listBlock) {
                 listBlock.style.removeProperty('opacity');

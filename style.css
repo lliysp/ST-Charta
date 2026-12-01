@@ -1074,6 +1074,46 @@ body.charta-on.charta-char-on #charta-char-current .charta-tag-more {
     font-weight: 600;
 }
 
+/* ---------------- 切换角色的「切换中」反馈 ---------------- */
+
+/* 遮罩挂在 #rm_characters_block 里，覆盖卡片 / 工具栏 / 分页 / 列表。
+   原生 selectCharacterById 会同步加载并渲染整段聊天，大聊天能卡住 1~2 秒；
+   遮罩要在调用原生之前就画出来，卡住期间用户至少能看到「正在切换」。 */
+body.charta-on.charta-char-on #rm_characters_block {
+    position: relative;
+}
+
+#rm_characters_block .charta-char-busy {
+    display: none;
+}
+
+body.charta-on.charta-char-on.charta-char-switch-loading #rm_characters_block .charta-char-busy {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBlurTintColor) 55%, transparent);
+    color: var(--SmartThemeQuoteColor);
+    font-size: calc(var(--mainFontSize) * 0.9);
+    cursor: progress;
+    /* 不设 pointer-events: none：切换期间挡住列表，避免连点排队后又切换一次 */
+}
+
+body.charta-on.charta-char-on.charta-char-switch-loading #rm_characters_block .charta-char-busy .fa-spinner {
+    animation: charta-spin 0.9s linear infinite;
+    will-change: transform;
+}
+
+@keyframes charta-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* 第二行只保留普通标签；收藏 / 文件夹 / 清除筛选 / 群组 / 标签控制不再留在标签行 */
 body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .filterByFavorites,
 body.charta-on.charta-char-on #rm_characters_block .rm_tag_filter .filterByFolder,
