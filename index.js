@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.3.1';
+    const VERSION = '1.4.0';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -1632,6 +1632,12 @@
     let charSwitchToken = 0;
     let pendingCharSwitch = null;
 
+    // 顶部「当前角色」卡片。currentCardId 是卡片此刻显示的角色 id，
+    // 用来在切换事务期间把卡片按在旧角色上（见 displayedCurrentCharId）。
+    const CHAR_CURRENT_ID = 'charta-char-current';
+    const CHAR_CURRENT_LABEL_ID = 'charta-char-current-label';
+    let currentCardId = '';
+
     /**
      * 角色整理要用到几个原生模块。它们在页面启动时已经加载过，
      * 这里动态 import 拿到的就是同一份模块实例，不会重复初始化。
@@ -1685,17 +1691,26 @@
         return Number.isFinite(index) ? chars[index] || null : null;
     }
 
-    function isCharCurrent(id, ctx = getCtx()) {
-        if (!ctx || ctx.groupId) return false;
-        return ctx.characterId !== undefined
-            && ctx.characterId !== null
-            && String(ctx.characterId) === String(id);
+    /**
+     * 酒馆真实的当前角色 id。群聊里没有单一当前角色，返回空串。
+     * 顶部卡片只读这里（原生 this_chid），不维护第二套当前角色状态。
+     */
+    function currentCharId(ctx = getCtx()) {
+        if (!ctx || ctx.groupId) return '';
+        const id = ctx.characterId;
+        if (id === undefined || id === null || id === '') return '';
+        return String(id);
     }
 
-    // 切换未完成前，目标角色在视觉上仍按“非当前角色”处理：不高亮，也不触发 order: -2 的置顶。
-    function visualIsCharCurrent(id, ctx = getCtx()) {
-        if (pendingCharSwitch && pendingCharSwitch.id === String(id)) return false;
-        return isCharCurrent(id, ctx);
+    function isCharCurrent(id, ctx = getCtx()) {
+        const current = currentCharId(ctx);
+        return current !== '' && current === String(id);
+    }
+
+    // 切换未完成前，顶部卡片保持显示发起切换前的角色，不提前显示目标角色。
+    function displayedCurrentCharId(ctx = getCtx()) {
+        if (pendingCharSwitch) return pendingCharSwitch.keep ?? '';
+        return currentCharId(ctx);
     }
 
     function clearPendingCharSwitch() {
@@ -1729,20 +1744,15 @@
         const token = ++charSwitchToken;
         clearPendingCharSwitch();
 
-        // 同一角色：原生只打开编辑页，不重载聊天，高亮始终是真实的，不需要隐藏。
+        // 同一角色：原生只打开编辑页，不重载聊天，卡片上的当前角色始终是真实的，不需要保持。
         if (isCharCurrent(id)) return token;
 
-        pendingCharSwitch = { token, id: idText, timer: 0 };
+        // keep 记录卡片此刻显示的角色：切换完成前不能把目标角色当成当前角色显示。
+        pendingCharSwitch = { token, id: idText, keep: currentCardId, timer: 0 };
         pendingCharSwitch.timer = window.setTimeout(() => {
-            // 原生一直没有返回（例如聊天加载卡住）时恢复真实状态，避免高亮永久隐藏。
-            // 这里只兜底视觉高亮；charta-char-switching 动画保护仍由原生返回后的 150ms 收尾释放。
+            // 原生一直没有返回（例如聊天加载卡住）时恢复真实状态，避免卡片永久停在旧角色。
             settlePendingCharSwitch(token);
         }, CHAR_SWITCH_TIMEOUT_MS);
-
-        // 目标行若残留了上一次同步的高亮，立即撤掉，不等下一次事件。
-        charListRoot()
-            ?.querySelector(`.character_select[data-chid="${Number(id)}"]`)
-            ?.classList.remove('is-current');
 
         return token;
     }
@@ -1814,22 +1824,19 @@
         root.querySelectorAll('.character_select').forEach(resetCharTagLimit);
     }
 
-    function syncCharRowState(row, id, ctx = getCtx()) {
-        const character = getCharEntry(id, ctx);
-        if (!character) return;
+    /** ★ / 世界书图标的 on 状态；列表行和顶部卡片共用同一份角色数据。 */
+    function syncCharActionState(container, character) {
+        if (!container || !character) return;
 
         const favorite = charIsFavorite(character);
-        row.classList.toggle('is_fav', favorite);
-        row.classList.toggle('is-current', visualIsCharCurrent(id, ctx));
-
-        const star = row.querySelector('.charta-char-star');
+        const star = container.querySelector('.charta-char-star');
         if (star) {
             star.classList.toggle('is-on', favorite);
             star.title = favorite ? '取消置顶' : '置顶';
             star.setAttribute('aria-label', star.title);
         }
 
-        const world = row.querySelector('.charta-char-world');
+        const world = container.querySelector('.charta-char-world');
         if (world) {
             const primary = String(character.data?.extensions?.world || '');
             const extras = charExtraBooks(character);
@@ -1843,11 +1850,21 @@
                 : '世界书：未绑定';
             world.setAttribute('aria-label', world.title);
         }
+    }
 
+    function syncCharRowState(row, id, ctx = getCtx()) {
+        const character = getCharEntry(id, ctx);
+        if (!character) return;
+
+        // 当前角色只在顶部卡片上标示：列表行不再有当前角色专属高亮 / 置顶。
+        row.classList.toggle('is_fav', charIsFavorite(character));
+        syncCharActionState(row, character);
         syncCharTagLimit(row);
     }
 
     function syncAllCharRowStates(ctx = getCtx()) {
+        syncCharCurrentCard(ctx);
+
         const root = charListRoot();
         if (!root) return;
         root.querySelectorAll('.character_select').forEach((row) => {
@@ -1862,6 +1879,191 @@
         });
     }
 
+    /* ---------------- 顶部当前角色卡片 ---------------- */
+
+    function syncCharHeaderLabel(name) {
+        const label = byId(CHAR_CURRENT_LABEL_ID);
+        if (!label) return;
+        const text = String(name || '').trim();
+        const next = '当前角色：' + (text || '—');
+        if (label.textContent !== next) label.textContent = next;
+        label.title = text || '当前没有选中的角色';
+    }
+
+    function ensureCharCurrentCard() {
+        if (settings.charOrganizerEnabled !== true) return null;
+        const block = byId('rm_characters_block');
+        if (!block) return null;
+
+        const existing = byId(CHAR_CURRENT_ID);
+        if (existing) return existing;
+
+        const card = el('div', 'charta-char-current is-empty');
+        card.id = CHAR_CURRENT_ID;
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', '当前角色');
+
+        const avatar = el('div', 'charta-char-current-avatar');
+        const image = document.createElement('img');
+        image.alt = '';
+        image.decoding = 'async';
+        avatar.appendChild(image);
+
+        const body = el('div', 'charta-char-current-body');
+        const name = el('div', 'ch_name charta-char-current-name');
+        const tags = el('div', 'tags tags_inline charta-char-current-tags');
+        body.append(name, tags);
+
+        // 按钮永远操作卡片此刻显示的角色，切换后不需要重建 DOM。
+        card.append(avatar, body, buildCharActions(() => currentCardId));
+
+        // 放在列表工具栏之上、标题之下：编辑页 / 群组页不显示这一块。
+        block.insertBefore(card, byId('charListFixedTop') || block.firstChild);
+        return card;
+    }
+
+    function removeCharCurrentCard() {
+        byId(CHAR_CURRENT_ID)?.remove();
+        currentCardId = '';
+    }
+
+    /** 标签签名：只有标签集合 / 颜色变化时才重新渲染，避免每行同步都重建 DOM。 */
+    function charCardTagSignature(character) {
+        const tagModule = nativeCharModules?.tags;
+        if (!character || typeof tagModule?.getTagsList !== 'function') return '';
+        try {
+            const list = tagModule.getTagsList(character.avatar) || [];
+            return list
+                .map((tag) => [tag.id, tag.name, tag.color, tag.color2].join('\u0001'))
+                .join('\u0002');
+        } catch (error) {
+            console.warn(LOG, '读取当前角色标签失败', error);
+            return '';
+        }
+    }
+
+    function syncCharCurrentCard(ctx = getCtx()) {
+        if (settings.charOrganizerEnabled !== true) return;
+
+        const id = displayedCurrentCharId(ctx);
+        const character = id ? getCharEntry(id, ctx) : null;
+        const card = ensureCharCurrentCard();
+        currentCardId = character ? id : '';
+
+        if (!card) {
+            syncCharHeaderLabel(character?.name || '');
+            return;
+        }
+
+        card.classList.toggle('is-empty', !character);
+        card.classList.toggle('is_fav', Boolean(character) && charIsFavorite(character));
+
+        const nameNode = card.querySelector('.charta-char-current-name');
+        const avatarImg = card.querySelector('.charta-char-current-avatar img');
+        const tagsNode = card.querySelector('.charta-char-current-tags');
+
+        if (!character) {
+            syncCharHeaderLabel('');
+            if (nameNode) nameNode.textContent = '';
+            if (avatarImg) {
+                avatarImg.removeAttribute('src');
+                avatarImg.alt = '';
+            }
+            if (tagsNode) {
+                tagsNode.replaceChildren();
+                delete tagsNode.dataset.chartaTagSig;
+                delete tagsNode.dataset.chartaTagLimit;
+            }
+            return;
+        }
+
+        syncCharHeaderLabel(character.name);
+        if (nameNode && nameNode.textContent !== character.name) nameNode.textContent = character.name;
+        if (avatarImg) {
+            const src = ctx?.getThumbnailUrl?.('avatar', character.avatar);
+            if (src && avatarImg.getAttribute('src') !== src) avatarImg.src = src;
+            if (avatarImg.alt !== character.name) avatarImg.alt = character.name;
+        }
+
+        syncCharActionState(card, character);
+
+        if (tagsNode) {
+            const signature = charCardTagSignature(character);
+            if (tagsNode.dataset.chartaTagSig !== signature) {
+                tagsNode.dataset.chartaTagSig = signature;
+                delete tagsNode.dataset.chartaTagLimit;
+                tagsNode.replaceChildren();
+                if (signature && nativeCharModules?.tags?.printTagList && typeof globalThis.$ === 'function') {
+                    try {
+                        nativeCharModules.tags.printTagList(globalThis.$(tagsNode), {
+                            forEntityOrKey: Number(id),
+                            tagOptions: { isCharacterList: true },
+                        });
+                    } catch (error) {
+                        console.warn(LOG, '刷新当前角色标签失败', error);
+                    }
+                }
+            }
+            syncCharTagLimit(card);
+        }
+    }
+
+    /**
+     * ★ / ⇄ / 世界书 / ⋯ 四个按钮。resolveId 延迟取 id：
+     * 列表行传固定的 data-chid，顶部卡片传 currentCardId，切换后按钮自动指向新角色。
+     */
+    function buildCharActions(resolveId) {
+        const getId = () => {
+            const value = typeof resolveId === 'function' ? resolveId() : resolveId;
+            return value === undefined || value === null ? '' : String(value);
+        };
+
+        const actions = el('div', CHAR_ACTIONS_CLASS);
+
+        const star = iconBtn('charta-char-icon charta-char-star', 'fa-star', '置顶');
+        star.setAttribute('aria-label', '置顶');
+        star.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const id = getId();
+            if (!id) return;
+            toggleCharFavorite(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const swap = iconBtn('charta-char-icon charta-char-switch', 'fa-right-left', '切换为当前角色');
+        swap.setAttribute('aria-label', '切换为当前角色');
+        swap.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const id = getId();
+            if (!id) return;
+            switchToChar(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const world = iconBtn('charta-char-icon charta-char-world', 'fa-book-atlas', '世界书');
+        world.setAttribute('aria-label', '世界书');
+        world.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const id = getId();
+            if (!id) return;
+            openCharWorldPicker(id).catch((error) => console.warn(LOG, error));
+        });
+
+        const more = iconBtn('charta-char-icon charta-char-more', 'fa-ellipsis', '更多');
+        more.setAttribute('aria-label', '更多');
+        more.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const id = getId();
+            if (!id) return;
+            openCharMenu(more, id);
+        });
+
+        actions.append(star, swap, world, more);
+        return actions;
+    }
+
     function decorateCharRow(row) {
         if (!row?.classList?.contains('character_select')) return;
         const id = row.getAttribute('data-chid');
@@ -1871,42 +2073,7 @@
         row.dataset.chartaCharRow = '1';
         row.classList.add(CHAR_ROW_CLASS);
 
-        const actions = el('div', CHAR_ACTIONS_CLASS);
-
-        const star = iconBtn('charta-char-icon charta-char-star', 'fa-star', '置顶');
-        star.setAttribute('aria-label', '置顶');
-        star.addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleCharFavorite(id).catch((error) => console.warn(LOG, error));
-        });
-
-        const swap = iconBtn('charta-char-icon charta-char-switch', 'fa-right-left', '切换为当前角色');
-        swap.setAttribute('aria-label', '切换为当前角色');
-        swap.addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            switchToChar(id).catch((error) => console.warn(LOG, error));
-        });
-
-        const world = iconBtn('charta-char-icon charta-char-world', 'fa-book-atlas', '世界书');
-        world.setAttribute('aria-label', '世界书');
-        world.addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            openCharWorldPicker(id).catch((error) => console.warn(LOG, error));
-        });
-
-        const more = iconBtn('charta-char-icon charta-char-more', 'fa-ellipsis', '更多');
-        more.setAttribute('aria-label', '更多');
-        more.addEventListener('click', (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            openCharMenu(more, id);
-        });
-
-        actions.append(star, swap, world, more);
-        row.appendChild(actions);
+        row.appendChild(buildCharActions(id));
 
         row.addEventListener('click', (event) => {
             // 功能关掉后把点击交还给原生，行仍是最初的原生行。
@@ -1991,6 +2158,11 @@
             byId('rm_button_characters')?.click();
         });
         head.appendChild(titleButton);
+
+        // 当前角色名只用于展示：不可点击，不绑定任何交互。
+        const currentLabel = el('div', 'charta-char-current-label');
+        currentLabel.id = CHAR_CURRENT_LABEL_ID;
+        head.appendChild(currentLabel);
 
         const anchor = byId('CharListButtonAndHotSwaps') || panel.querySelector('.scrollableInner');
         if (anchor) panel.insertBefore(head, anchor);
@@ -2225,7 +2397,7 @@
         }
 
         window.setTimeout(() => {
-            // 切回列表后把视线带回顶部，选中的卡片就在第一行。
+            // 切回列表后把视线带回顶部（当前角色卡片固定在列表上方，不需要滚动找）。
             const host = charPanelHost();
             const scroller = host?.querySelector('.scrollableInner') || host;
             if (scroller) scroller.scrollTop = 0;
@@ -2741,6 +2913,8 @@
                 } else {
                     syncAllCharRowStates(ctxNow);
                 }
+                // 被编辑的角色可能不在当前页 / 当前筛选结果里，顶部卡片单独同步一次。
+                syncCharCurrentCard(ctxNow);
             });
             on('CHARACTER_DELETED', () => {
                 if (settings.charOrganizerEnabled !== true) return;
@@ -2780,6 +2954,7 @@
                 listBlock.style.removeProperty('transition');
             }
             removeCharHeader();
+            removeCharCurrentCard();
             removeCharQuickControls();
             resetAllCharTagLimits();
             exitCharPeek();

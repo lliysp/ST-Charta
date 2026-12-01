@@ -914,10 +914,31 @@ body.charta-on.charta-char-on #rm_PinAndTabs #result_info {
 body.charta-on.charta-char-on #charta-char-head {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: space-between;
     gap: 6px;
     flex: 0 0 auto;
     padding: 1px 4px 7px;
+}
+
+/* 右侧当前角色名：纯展示，不可点击；颜色跟随主题引用色（即原先列表高亮用的颜色） */
+body.charta-on.charta-char-on #charta-char-head .charta-char-current-label {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 58%;
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--SmartThemeQuoteColor);
+    font-size: calc(var(--mainFontSize) * 0.92);
+    line-height: 1.2;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 编辑页右上角是原生 Token 计数（#result_info 可见）：当前角色名让位，避免两段文字叠在一起。
+   不额外引入 JS 状态，只用原生自己的显隐结果判断。 */
+body.charta-on.charta-char-on #right-nav-panel:has(#result_info:not([style*="display: none"])) #charta-char-head .charta-char-current-label {
+    display: none;
 }
 
 /* 标题本身就是返回列表入口，不再单独放在右侧 */
@@ -925,6 +946,7 @@ body.charta-on.charta-char-on #charta-char-head .charta-char-head-title {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    flex: 0 0 auto;
     min-height: 34px;
     margin-left: -4px;
     padding: 4px 7px;
@@ -939,6 +961,7 @@ body.charta-on.charta-char-on #charta-char-head .charta-char-head-title {
     font-weight: 600;
     line-height: 1;
     text-align: left;
+    white-space: nowrap;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -954,6 +977,102 @@ body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:hover,
 body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:focus-visible {
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
     outline: none;
+}
+
+/* ---------------- 固定顶部的当前角色卡片 ---------------- */
+
+/* 唯一使用当前角色高亮的地方：背景 / 左侧竖条都取主题引用色，
+   不写死颜色，换主题后自动跟随。 */
+body.charta-on.charta-char-on #charta-char-current {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 11px;
+    box-sizing: border-box;
+    margin: 1px 1px 6px;
+    padding: 16px 14px;
+    border: 1px solid transparent;
+    border-left: 3px solid var(--SmartThemeQuoteColor);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
+}
+
+/* 没有有效当前角色（例如群聊）时整块隐藏，只留标题行的「—」，不显示错误角色。 */
+body.charta-on.charta-char-on #charta-char-current.is-empty {
+    display: none;
+}
+
+body.charta-on.charta-char-on #charta-char-current .charta-char-current-avatar {
+    flex: 0 0 auto;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 10%, transparent);
+}
+
+body.charta-on.charta-char-on #charta-char-current .charta-char-current-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+body.charta-on.charta-char-on #charta-char-current .charta-char-current-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+}
+
+body.charta-on.charta-char-on #charta-char-current .charta-char-current-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: inherit;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 星标角色名沿用列表的收藏色，不额外引入颜色 */
+body.charta-on.charta-char-on #charta-char-current.is_fav .charta-char-current-name {
+    color: var(--golden);
+}
+
+body.charta-on.charta-char-on #charta-char-current .tags.tags_inline {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow: hidden;
+}
+
+body.charta-on.charta-char-on #charta-char-current .tags_inline .tag {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 140px;
+}
+
+body.charta-on.charta-char-on #charta-char-current .tags_inline .tag_name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.charta-on.charta-char-on #charta-char-current .charta-tag-more {
+    flex: 0 0 auto;
+    border-color: var(--SmartThemeBorderColor);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
+    color: var(--SmartThemeBodyColor);
+    opacity: 1;
+    font-weight: 600;
 }
 
 /* 第二行只保留普通标签；收藏 / 文件夹 / 清除筛选 / 群组 / 标签控制不再留在标签行 */
@@ -1074,13 +1193,8 @@ body.charta-on.charta-char-on #rm_print_characters_block .character_select.chart
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 6%, var(--SmartThemeBlurTintColor));
 }
 
-body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is-current {
-    order: -2;
-    border-left-color: var(--SmartThemeQuoteColor);
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
-}
-
-/* 选中的群组也放到最上面，替代被去掉的顶部“当前角色”区 */
+/* 列表行不再有「当前角色」专属高亮：当前角色只由顶部卡片标示。 */
+/* 选中的群组仍放到最上面（顶部标题区已被隐藏，它是群组当前状态的唯一提示） */
 body.charta-on.charta-char-on #rm_print_characters_block .group_select.is-current {
     order: -2;
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
@@ -1090,14 +1204,6 @@ body.charta-on.charta-char-on #rm_print_characters_block .group_select.is-curren
 /* 星标在原生收藏之外，再做一次当前页内的视觉置顶（不改原生排序 / 分页数据） */
 body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is_fav {
     order: -1;
-}
-
-/* 同时是当前角色和星标时，当前角色的 -2 必须压过星标的 -1：
-   上面两条规则优先级相同，按源码顺序后者生效，所以这里显式补一条同时命中的规则。
-   注意：本规则与下方 bulk_select / group_overlay_mode_select 的 order:0 规则优先级相同，
-   必须留在它们之前，让批量选择模式靠源码顺序恢复成原生平铺顺序。 */
-body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is_fav.is-current {
-    order: -2;
 }
 
 body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .avatar {
@@ -1192,7 +1298,8 @@ body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row.is_fav
 }
 
 /* 四个图标单独成组，和行点击区隔开 */
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-actions {
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-actions,
+body.charta-on.charta-char-on #charta-char-current .charta-char-actions {
     display: flex;
     align-items: center;
     gap: 2px;
@@ -1200,7 +1307,8 @@ body.charta-on.charta-char-on #rm_print_characters_block .charta-char-actions {
     margin-left: auto;
 }
 
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon {
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon,
+body.charta-on.charta-char-on #charta-char-current .charta-char-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1223,18 +1331,22 @@ body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon {
 }
 
 body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:hover,
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:focus-visible {
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:focus-visible,
+body.charta-on.charta-char-on #charta-char-current .charta-char-icon:hover,
+body.charta-on.charta-char-on #charta-char-current .charta-char-icon:focus-visible {
     opacity: 1;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
     outline: none;
 }
 
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-star.is-on {
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-star.is-on,
+body.charta-on.charta-char-on #charta-char-current .charta-char-star.is-on {
     color: var(--golden);
     opacity: 1;
 }
 
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-world.is-on {
+body.charta-on.charta-char-on #rm_print_characters_block .charta-char-world.is-on,
+body.charta-on.charta-char-on #charta-char-current .charta-char-world.is-on {
     color: var(--SmartThemeQuoteColor);
     opacity: 1;
 }
@@ -1256,8 +1368,6 @@ body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_sele
 
 body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .character_select.charta-char-row.is_fav,
 body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .character_select.charta-char-row.is_fav,
-body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .character_select.charta-char-row.is-current,
-body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .character_select.charta-char-row.is-current,
 body.charta-on.charta-char-on #rm_print_characters_block.bulk_select .group_select.is-current,
 body.charta-on.charta-char-on #rm_print_characters_block.group_overlay_mode_select .group_select.is-current {
     order: 0;
@@ -1420,14 +1530,25 @@ body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-c
     max-width: none;
 }
 
-body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-actions {
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-actions,
+body.charta-on.charta-char-on.charta-narrow #charta-char-current .charta-char-actions {
     gap: 2px;
 }
 
-body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-icon {
+body.charta-on.charta-char-on.charta-narrow #rm_print_characters_block .charta-char-icon,
+body.charta-on.charta-char-on.charta-narrow #charta-char-current .charta-char-icon {
     width: 32px;
     height: 32px;
     font-size: 0.8em;
+}
+
+body.charta-on.charta-char-on.charta-narrow #charta-char-current {
+    margin-bottom: 5px;
+}
+
+body.charta-on.charta-char-on.charta-narrow #charta-char-head .charta-char-current-label {
+    max-width: 52%;
+    font-size: calc(var(--mainFontSize) * 0.9);
 }
 
 body.charta-narrow .charta-world-picker {
