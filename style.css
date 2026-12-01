@@ -973,9 +973,8 @@ body.charta-on.charta-char-on #charta-char-head .charta-char-head-title i {
     opacity: 0.55;
 }
 
-body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:hover,
+/* 标题只做「返回列表」入口，不做悬停底色：手机上点过之后底色会一直留着 */
 body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:focus-visible {
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
     outline: none;
 }
 
@@ -1129,10 +1128,8 @@ body.charta-on.charta-char-on .charta-char-quick-btn {
         color var(--animation-duration) ease-in-out;
 }
 
-body.charta-on.charta-char-on .charta-char-quick-btn:hover,
+/* 不给悬停底色：手机点过之后浏览器会一直保持 :hover，底色不会自己消失 */
 body.charta-on.charta-char-on .charta-char-quick-btn:focus-visible {
-    opacity: 1;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
     outline: none;
 }
 
@@ -1186,11 +1183,6 @@ body.charta-on.charta-char-on #rm_print_characters_block .character_select.chart
     overflow: hidden;
     transition: border-color var(--animation-duration) ease-in-out,
         background-color var(--animation-duration) ease-in-out;
-}
-
-body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row:hover {
-    border-color: var(--SmartThemeQuoteColor);
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 6%, var(--SmartThemeBlurTintColor));
 }
 
 /* 列表行不再有「当前角色」专属高亮：当前角色只由顶部卡片标示。 */
@@ -1330,12 +1322,9 @@ body.charta-on.charta-char-on #charta-char-current .charta-char-icon {
         color var(--animation-duration) ease-in-out;
 }
 
-body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:hover,
+/* 悬停不换底色 / 不改变透明度：触屏上点过的图标会一直保持悬停态 */
 body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:focus-visible,
-body.charta-on.charta-char-on #charta-char-current .charta-char-icon:hover,
 body.charta-on.charta-char-on #charta-char-current .charta-char-icon:focus-visible {
-    opacity: 1;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 12%, transparent);
     outline: none;
 }
 
@@ -1561,40 +1550,4 @@ body.charta-narrow .charta-book-list {
 
 body.charta-narrow .charta-book-row {
     min-height: 48px;
-}
-
-/* ---------------- 触屏上的 :hover 残留 ---------------- */
-
-/* 手机 / 平板没有真正的指针悬停：点过的元素会一直保持 :hover，
-   表现为「点标题回列表后标题一直灰着」「刚点过 ⇄ 的行一直带粉边」。
-   这里只在没有 hover 的设备上把这些状态恢复成常态，桌面端行为完全不变。 */
-@media (hover: none) {
-    body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:hover {
-        background: transparent;
-    }
-
-    body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row:hover {
-        border-color: var(--SmartThemeBorderColor);
-        border-left-color: transparent;
-        background: var(--SmartThemeBlurTintColor);
-    }
-
-    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:hover,
-    body.charta-on.charta-char-on #charta-char-current .charta-char-icon:hover {
-        opacity: 0.5;
-        background: transparent;
-    }
-
-    /* 已点亮 / 已绑定的图标保持点亮，不被上面的恢复规则压暗 */
-    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-star.is-on:hover,
-    body.charta-on.charta-char-on #charta-char-current .charta-char-star.is-on:hover,
-    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-world.is-on:hover,
-    body.charta-on.charta-char-on #charta-char-current .charta-char-world.is-on:hover {
-        opacity: 1;
-    }
-
-    body.charta-on.charta-char-on .charta-char-quick-btn:not(.is-on):hover {
-        opacity: 0.65;
-        background: transparent;
-    }
 }
