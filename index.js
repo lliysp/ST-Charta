@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.4.5';
+    const VERSION = '1.4.6';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -1625,6 +1625,8 @@
     // 切换角色期间，原生 getChat() 会调用 select_selected_character() 打开编辑页；
     // 用计数标记这段时间，拦截那一次编辑页打开。
     let switchingCharCount = 0;
+    // 每行点击监听器的引用：关闭时按引用移除，重新开启时重新绑定，避免重复监听。
+    const charRowClickHandlers = new WeakMap();
 
     // ⇄ 切换的视觉事务。token 区分连续多次切换，pending 只表示“目标角色还没真正切换完成”。
     // 完成信号只认本次 selectCharacterById 的返回：原生在 getChat()/printMessages() 之后才返回，
@@ -1655,7 +1657,8 @@
             import('/scripts/group-chats.js'),
         ]).then(([script, world, tags, groups]) => {
             nativeCharModules = { script, world, tags, groups };
-            syncAllCharRowStates();
+            // 关闭角色管理后才加载完时，不要再同步角色列表。
+            if (settings.charOrganizerEnabled === true) syncAllCharRowStates();
             return nativeCharModules;
         }).catch((error) => {
             console.warn(LOG, '原生角色模块加载失败', error);
@@ -2041,6 +2044,7 @@
         star.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (settings.charOrganizerEnabled !== true) return;
             const id = getId();
             if (!id) return;
             toggleCharFavorite(id).catch((error) => console.warn(LOG, error));
@@ -2051,6 +2055,7 @@
         swap.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (settings.charOrganizerEnabled !== true) return;
             const id = getId();
             if (!id) return;
             switchToChar(id).catch((error) => console.warn(LOG, error));
@@ -2061,6 +2066,7 @@
         world.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (settings.charOrganizerEnabled !== true) return;
             const id = getId();
             if (!id) return;
             openCharWorldPicker(id).catch((error) => console.warn(LOG, error));
@@ -2071,6 +2077,7 @@
         more.addEventListener('click', (event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (settings.charOrganizerEnabled !== true) return;
             const id = getId();
             if (!id) return;
             openCharMenu(more, id);
@@ -2091,7 +2098,7 @@
 
         row.appendChild(buildCharActions(id));
 
-        row.addEventListener('click', (event) => {
+        const onClick = (event) => {
             // 功能关掉后把点击交还给原生，行仍是最初的原生行。
             if (settings.charOrganizerEnabled !== true) return;
 
@@ -2106,7 +2113,9 @@
             event.preventDefault();
             event.stopPropagation();
             openCharEditor(id).catch((error) => console.warn(LOG, error));
-        });
+        };
+        charRowClickHandlers.set(row, onClick);
+        row.addEventListener('click', onClick);
     }
 
     function decorateAllCharRows() {
@@ -2116,6 +2125,32 @@
         root.querySelectorAll('.character_select').forEach(decorateCharRow);
         syncAllCharRowStates(ctx);
         syncCharQuickControls();
+    }
+
+    /**
+     * 关闭角色管理时清掉行上的 Charta 专属节点和标记。
+     * 只移除本扩展追加的按钮 / class / dataset 与监听；原生节点、数据、事件都不动。
+     */
+    function clearCharRowDecoration(row) {
+        if (!row?.classList?.contains('character_select')) return;
+
+        row.querySelectorAll('.' + CHAR_ACTIONS_CLASS).forEach((node) => node.remove());
+        row.classList.remove(CHAR_ROW_CLASS);
+        delete row.dataset.chartaCharRow;
+
+        const onClick = charRowClickHandlers.get(row);
+        if (onClick) {
+            row.removeEventListener('click', onClick);
+            charRowClickHandlers.delete(row);
+        }
+    }
+
+    function clearAllCharRowDecorations() {
+        const root = charListRoot();
+        if (!root) return;
+        root.querySelectorAll('.character_select').forEach(clearCharRowDecoration);
+        // 群组行的「当前群组」标记也是角色管理加的，不在 .character_select 里，一并清掉。
+        root.querySelectorAll('.group_select.is-current').forEach((row) => row.classList.remove('is-current'));
     }
 
     function updateCharRowContent(id, ctx = getCtx()) {
@@ -2446,15 +2481,18 @@
         }
 
         window.setTimeout(() => {
-            // 切回列表后把视线带回顶部（当前角色卡片固定在列表上方，不需要滚动找）。
-            const host = charPanelHost();
-            const scroller = host?.querySelector('.scrollableInner') || host;
-            if (scroller) scroller.scrollTop = 0;
-            if (charListRoot()) charListRoot().scrollTop = 0;
-            syncAllCharRowStates();
-            decorateAllCharRows();
+            if (settings.charOrganizerEnabled === true) {
+                // 切回列表后把视线带回顶部（当前角色卡片固定在列表上方，不需要滚动找）。
+                const host = charPanelHost();
+                const scroller = host?.querySelector('.scrollableInner') || host;
+                if (scroller) scroller.scrollTop = 0;
+                if (charListRoot()) charListRoot().scrollTop = 0;
+                syncAllCharRowStates();
+                decorateAllCharRows();
+            }
 
             // 等原生列表打印/切换完成后再撤掉无动画保护；连续快速切换时由最后一次负责。
+            // 关闭状态下这一步只是清理切换态，不碰角色列表。
             if (switchingCharCount === 0) {
                 document.body.classList.remove(CHAR_SWITCHING_CLASS);
                 document.body.classList.remove(CHAR_SWITCH_LOADING_CLASS);
@@ -2921,6 +2959,9 @@
             const editorOpenedEvent = events.CHARACTER_EDITOR_OPENED;
             if (editorOpenedEvent) {
                 const onEditorOpened = () => {
+                    // 关闭后不再插入角色编辑页专属元素，也不拦截原生编辑页。
+                    if (settings.charOrganizerEnabled !== true) return;
+
                     // 普通点行 / 原生编辑入口：补上原生编辑模式隐藏的角色名。
                     if (switchingCharCount <= 0) {
                         showCharEditorName(byId('character_name_pole')?.value || '');
@@ -3007,6 +3048,7 @@
             removeCharHeader();
             removeCharCurrentCard();
             removeCharQuickControls();
+            clearAllCharRowDecorations();
             resetAllCharTagLimits();
             exitCharPeek();
             closeMenus();
