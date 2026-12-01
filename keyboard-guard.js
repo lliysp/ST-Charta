@@ -118,14 +118,15 @@ export function install() {
 
         /**
          * 原生 trigger('click').trigger('focus') 是同步链：focus 事件在 click 之后立刻触发。
-         * 在这里同步 blur，能赶在输入法把键盘弹出来之前把焦点还回去。
-         * 大聊天时主线程还有很重的布局 / 滚动，等到下一个宏任务再 blur 就晚了（键盘会闪一下）。
+         * 在 focus 事件里同步 blur，能赶在输入法把键盘弹出来之前把焦点还回去。
+         *
+         * 注意：这里绝对不能 disarm。部分移动端浏览器会忽略 focus 事件里发起的 blur，
+         * 一旦这里 disarm，下面的同任务兜底和宏任务兜底就都不再执行，键盘会一直留着。
          */
         const focusHandler = () => {
             if (!active || active.token !== token) return;
             if (active.userIntent || !scriptFocus) return;
-            textarea.blur();
-            disarm();
+            if (document.activeElement === textarea) textarea.blur();
         };
 
         const clickHandler = (event) => {
@@ -143,18 +144,26 @@ export function install() {
 
             scriptFocus = true;
 
-            // 兜底：万一 focus 事件没触发（元素被替换 / 焦点已经在别处），
-            // 仍在本次任务末尾确认一次，而不是等到下一个宏任务。
+            // 兜底 1：同一任务末尾再确认一次（早于定时器 / 布局 / 绘制）。
+            // focus 事件里的同步 blur 若被浏览器忽略，这里会补上。
             runMicrotask(() => {
                 if (!active || active.token !== token) return;
                 if (active.userIntent) return;
                 if (document.visibilityState !== 'visible') return;
                 if (document.querySelector('dialog[open]')) return;
-                if (document.activeElement !== textarea) return;
-
-                textarea.blur();
-                disarm();
+                if (document.activeElement === textarea) textarea.blur();
+                if (document.activeElement !== textarea) disarm();
             });
+
+            // 兜底 2：再留一个旧版行为的宏任务兜底，保证任何情况下都不会把键盘留在屏幕上。
+            window.setTimeout(() => {
+                if (!active || active.token !== token) return;
+                if (active.userIntent) return;
+                if (document.visibilityState !== 'visible') return;
+                if (document.querySelector('dialog[open]')) return;
+                if (document.activeElement === textarea) textarea.blur();
+                disarm();
+            }, 0);
         };
 
         active = {
