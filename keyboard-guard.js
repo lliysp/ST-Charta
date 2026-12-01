@@ -68,10 +68,19 @@ export function install() {
 
     /**
      * 当前观察窗口。同一时间只允许一个，避免连续 CHAT_LOADED 叠加监听。
-     * @type {{ token: number, timer: number, element: HTMLElement, clickHandler: (event: MouseEvent) => void, userIntent: boolean } | null}
+     * @type {{ token: number, timer: number, element: HTMLElement, clickHandler: (event: MouseEvent) => void, focusHandler: () => void, userIntent: boolean } | null}
      */
     let active = null;
     let generation = 0;
+
+    /** 在本次任务末尾执行（早于定时器 / 布局 / 绘制），用来抢在输入法弹起之前 blur。 */
+    function runMicrotask(fn) {
+        if (typeof queueMicrotask === 'function') {
+            queueMicrotask(fn);
+            return;
+        }
+        Promise.resolve().then(fn);
+    }
 
     let searchGuardBound = false;
     let searchBindAttempts = 0;
@@ -86,6 +95,7 @@ export function install() {
         if (!active) return;
         window.clearTimeout(active.timer);
         active.element.removeEventListener('click', active.clickHandler, true);
+        active.element.removeEventListener('focus', active.focusHandler, true);
         active = null;
     }
 
@@ -103,6 +113,20 @@ export function install() {
         if (isEditable(document.activeElement)) return;
 
         const token = ++generation;
+        // 只有“脚本 click 紧接着的 focus”才允许拦截；用户点击会先被标记为 userIntent。
+        let scriptFocus = false;
+
+        /**
+         * 原生 trigger('click').trigger('focus') 是同步链：focus 事件在 click 之后立刻触发。
+         * 在这里同步 blur，能赶在输入法把键盘弹出来之前把焦点还回去。
+         * 大聊天时主线程还有很重的布局 / 滚动，等到下一个宏任务再 blur 就晚了（键盘会闪一下）。
+         */
+        const focusHandler = () => {
+            if (!active || active.token !== token) return;
+            if (active.userIntent || !scriptFocus) return;
+            textarea.blur();
+            disarm();
+        };
 
         const clickHandler = (event) => {
             console.log('[KeyboardGuard] click captured:', event.isTrusted);
@@ -117,9 +141,11 @@ export function install() {
 
             if (active.userIntent) return;
 
-            // 让 trigger('click').trigger('focus') 的同步调用链先走完，
-            // 再确认焦点是否真的落在 #send_textarea 上。
-            window.setTimeout(() => {
+            scriptFocus = true;
+
+            // 兜底：万一 focus 事件没触发（元素被替换 / 焦点已经在别处），
+            // 仍在本次任务末尾确认一次，而不是等到下一个宏任务。
+            runMicrotask(() => {
                 if (!active || active.token !== token) return;
                 if (active.userIntent) return;
                 if (document.visibilityState !== 'visible') return;
@@ -128,7 +154,7 @@ export function install() {
 
                 textarea.blur();
                 disarm();
-            }, 0);
+            });
         };
 
         active = {
@@ -136,11 +162,13 @@ export function install() {
             timer: window.setTimeout(disarm, OBSERVE_MS),
             element: textarea,
             clickHandler,
+            focusHandler,
             userIntent: false,
         };
 
         // 只监听目标元素本身，不监听 document 的 focus/focusin。
         textarea.addEventListener('click', clickHandler, true);
+        textarea.addEventListener('focus', focusHandler, true);
     }
 
     /**
