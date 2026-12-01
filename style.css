@@ -1562,3 +1562,39 @@ body.charta-narrow .charta-book-list {
 body.charta-narrow .charta-book-row {
     min-height: 48px;
 }
+
+/* ---------------- 触屏上的 :hover 残留 ---------------- */
+
+/* 手机 / 平板没有真正的指针悬停：点过的元素会一直保持 :hover，
+   表现为「点标题回列表后标题一直灰着」「刚点过 ⇄ 的行一直带粉边」。
+   这里只在没有 hover 的设备上把这些状态恢复成常态，桌面端行为完全不变。 */
+@media (hover: none) {
+    body.charta-on.charta-char-on #charta-char-head .charta-char-head-title:hover {
+        background: transparent;
+    }
+
+    body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row:hover {
+        border-color: var(--SmartThemeBorderColor);
+        border-left-color: transparent;
+        background: var(--SmartThemeBlurTintColor);
+    }
+
+    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-icon:hover,
+    body.charta-on.charta-char-on #charta-char-current .charta-char-icon:hover {
+        opacity: 0.5;
+        background: transparent;
+    }
+
+    /* 已点亮 / 已绑定的图标保持点亮，不被上面的恢复规则压暗 */
+    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-star.is-on:hover,
+    body.charta-on.charta-char-on #charta-char-current .charta-char-star.is-on:hover,
+    body.charta-on.charta-char-on #rm_print_characters_block .charta-char-world.is-on:hover,
+    body.charta-on.charta-char-on #charta-char-current .charta-char-world.is-on:hover {
+        opacity: 1;
+    }
+
+    body.charta-on.charta-char-on .charta-char-quick-btn:not(.is-on):hover {
+        opacity: 0.65;
+        background: transparent;
+    }
+}
