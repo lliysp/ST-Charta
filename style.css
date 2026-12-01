@@ -39,6 +39,36 @@ body.charta-on.charta-user-on #PersonaManagement .charta-ver {
     margin-left: 4px;
 }
 
+/* 文档「?」与版本号同一排，问号在前、尺寸与版本号一致 */
+body.charta-on.charta-user-on #PersonaManagement .charta-meta {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+}
+
+body.charta-on.charta-user-on.charta-narrow #PersonaManagement .charta-meta {
+    flex-basis: 100%;
+}
+
+body.charta-on.charta-user-on #PersonaManagement .charta-ver-help {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    font-size: calc(var(--mainFontSize) * 0.6);
+    line-height: 1;
+    color: inherit;
+    opacity: 0.35;
+    text-decoration: none;
+}
+
+body.charta-on.charta-user-on #PersonaManagement .charta-ver-help .note-link-span {
+    margin: 0;
+    font-size: inherit;
+    line-height: 1;
+    color: inherit;
+    opacity: 1;
+}
+
 body.charta-on.charta-user-on #PersonaManagement .charta-head-btn {
     display: inline-flex;
     align-items: center;
@@ -1060,6 +1090,14 @@ body.charta-on.charta-char-on #rm_print_characters_block .group_select.is-curren
 /* 星标在原生收藏之外，再做一次当前页内的视觉置顶（不改原生排序 / 分页数据） */
 body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is_fav {
     order: -1;
+}
+
+/* 同时是当前角色和星标时，当前角色的 -2 必须压过星标的 -1：
+   上面两条规则优先级相同，按源码顺序后者生效，所以这里显式补一条同时命中的规则。
+   注意：本规则与下方 bulk_select / group_overlay_mode_select 的 order:0 规则优先级相同，
+   必须留在它们之前，让批量选择模式靠源码顺序恢复成原生平铺顺序。 */
+body.charta-on.charta-char-on #rm_print_characters_block .character_select.charta-char-row.is_fav.is-current {
+    order: -2;
 }
 
 body.charta-on.charta-char-on #rm_print_characters_block .charta-char-row .avatar {

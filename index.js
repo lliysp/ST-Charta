@@ -19,7 +19,7 @@
 
     const EXT_ID = 'ST-Charta';
     const LOG = '[ST-Charta]';
-    const VERSION = '1.3.0';
+    const VERSION = '1.3.1';
     const TITLE_LIST = '用户设定管理';
     const TITLE_EDIT = '用户设定编辑';
     const NARROW_QUERY = '(max-width: 1000px)';
@@ -1377,9 +1377,16 @@
         }
 
         const heading = panel()?.querySelector('.flex-container h3');
-        if (heading && !heading.parentElement.querySelector('.charta-ver')) {
-            const version = el('span', 'charta-ver');
-            heading.insertAdjacentElement('afterend', version);
+        if (heading && !heading.parentElement.querySelector('.charta-meta')) {
+            // 版本号与原生文档「?」并排：问号在前，尺寸跟随版本号
+            const meta = el('span', 'charta-meta');
+            const help = heading.querySelector(':scope > a');
+            if (help) {
+                help.classList.add('charta-ver-help');
+                meta.appendChild(help);
+            }
+            meta.appendChild(el('span', 'charta-ver'));
+            heading.insertAdjacentElement('afterend', meta);
             updateVersionBadge();
         }
 
@@ -1617,6 +1624,14 @@
     // 用计数标记这段时间，拦截那一次编辑页打开。
     let switchingCharCount = 0;
 
+    // ⇄ 切换的视觉事务。token 区分连续多次切换，pending 只表示“目标角色还没真正切换完成”。
+    // 完成信号只认本次 selectCharacterById 的返回：原生在 getChat()/printMessages() 之后才返回，
+    // 成功、同角色、被拒绝、聊天加载失败都会返回；另有兜底超时。CHAT_LOADED 的 detail.id 取的是
+    // 事件触发瞬间的 this_chid，不是发起请求的目标，连续切换时会张冠李戴，不能作为完成信号。
+    const CHAR_SWITCH_TIMEOUT_MS = 10000;
+    let charSwitchToken = 0;
+    let pendingCharSwitch = null;
+
     /**
      * 角色整理要用到几个原生模块。它们在页面启动时已经加载过，
      * 这里动态 import 拿到的就是同一份模块实例，不会重复初始化。
@@ -1675,6 +1690,61 @@
         return ctx.characterId !== undefined
             && ctx.characterId !== null
             && String(ctx.characterId) === String(id);
+    }
+
+    // 切换未完成前，目标角色在视觉上仍按“非当前角色”处理：不高亮，也不触发 order: -2 的置顶。
+    function visualIsCharCurrent(id, ctx = getCtx()) {
+        if (pendingCharSwitch && pendingCharSwitch.id === String(id)) return false;
+        return isCharCurrent(id, ctx);
+    }
+
+    function clearPendingCharSwitch() {
+        if (pendingCharSwitch) {
+            window.clearTimeout(pendingCharSwitch.timer);
+            pendingCharSwitch = null;
+        }
+    }
+
+    function cancelPendingCharSwitch() {
+        if (!pendingCharSwitch) return;
+        clearPendingCharSwitch();
+        charSwitchToken += 1;
+    }
+
+    function settlePendingCharSwitch(token) {
+        // token 不匹配说明这是更早一次切换的收尾，不能覆盖当前这次。
+        if (!token || !pendingCharSwitch || pendingCharSwitch.token !== token) return;
+        clearPendingCharSwitch();
+        syncAllCharRowStates();
+    }
+
+    /**
+     * 开始一次 ⇄ 切换的视觉事务，返回本次事务的 token。
+     * 同目标重复点击返回 null：那只是加入正在进行的切换，不能用自己的返回提前结束它。
+     */
+    function beginCharSwitch(id) {
+        const idText = String(id);
+        if (pendingCharSwitch && pendingCharSwitch.id === idText) return null;
+
+        const token = ++charSwitchToken;
+        clearPendingCharSwitch();
+
+        // 同一角色：原生只打开编辑页，不重载聊天，高亮始终是真实的，不需要隐藏。
+        if (isCharCurrent(id)) return token;
+
+        pendingCharSwitch = { token, id: idText, timer: 0 };
+        pendingCharSwitch.timer = window.setTimeout(() => {
+            // 原生一直没有返回（例如聊天加载卡住）时恢复真实状态，避免高亮永久隐藏。
+            // 这里只兜底视觉高亮；charta-char-switching 动画保护仍由原生返回后的 150ms 收尾释放。
+            settlePendingCharSwitch(token);
+        }, CHAR_SWITCH_TIMEOUT_MS);
+
+        // 目标行若残留了上一次同步的高亮，立即撤掉，不等下一次事件。
+        charListRoot()
+            ?.querySelector(`.character_select[data-chid="${Number(id)}"]`)
+            ?.classList.remove('is-current');
+
+        return token;
     }
 
     function charIsFavorite(character) {
@@ -1750,7 +1820,7 @@
 
         const favorite = charIsFavorite(character);
         row.classList.toggle('is_fav', favorite);
-        row.classList.toggle('is-current', isCharCurrent(id, ctx));
+        row.classList.toggle('is-current', visualIsCharCurrent(id, ctx));
 
         const star = row.querySelector('.charta-char-star');
         if (star) {
@@ -2141,12 +2211,17 @@
 
         document.body.classList.add(CHAR_SWITCHING_CLASS);
         switchingCharCount += 1;
+        const switchToken = beginCharSwitch(id);
         try {
             await ctx.selectCharacterById(Number(id));
         } catch (error) {
             console.warn(LOG, '切换角色失败', error);
         } finally {
             switchingCharCount = Math.max(0, switchingCharCount - 1);
+            // selectCharacterById 返回即代表这次原生切换尝试结束：
+            // 成功（getChat/printMessages 已完成）、同角色、被原生拒绝、聊天加载失败都会走到这里。
+            // 这是唯一可靠的完成信号；token 保证旧请求的返回不会结算新一次切换。
+            settlePendingCharSwitch(switchToken);
         }
 
         window.setTimeout(() => {
@@ -2696,6 +2771,7 @@
     function applyCharOrganizer() {
         if (settings.charOrganizerEnabled !== true) {
             const wasPeeking = document.body.classList.contains(CHAR_PEEK_CLASS);
+            cancelPendingCharSwitch();
             document.body.classList.remove(CHAR_ON_CLASS);
             document.body.classList.remove(CHAR_SWITCHING_CLASS);
             const listBlock = byId('rm_characters_block');
@@ -2867,6 +2943,18 @@
         byId('charta-list-root')?.remove();
         byId('charta-back')?.remove();
         byId('charta-pager')?.remove();
+
+        // 把原生文档「?」放回标题里，再移除版本号那一排
+        const meta = panel()?.querySelector('.charta-meta');
+        if (meta) {
+            const help = meta.querySelector('.charta-ver-help');
+            const heading = panel()?.querySelector('.flex-container h3');
+            if (help && heading) {
+                help.classList.remove('charta-ver-help');
+                heading.appendChild(help);
+            }
+            meta.remove();
+        }
         panel()?.querySelector('.charta-ver')?.remove();
 
         const block = byId('persona-management-block');
