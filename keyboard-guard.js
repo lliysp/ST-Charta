@@ -333,24 +333,27 @@ export function install() {
         }, true);
     }
 
-    // ---------- API 方案切换的模型输入框聚焦抑制 ----------
+    // ---------- API 方案切换的焦点抑制 ----------
     // 触发路径：切换主 API / 聊天补全来源 / 文本补全类型（以及 API 连接配置）时，
-    // 酒馆会把「当前模型」输入框所在的表单隐藏或重建；部分移动端浏览器会把焦点
-    // 交还给这个输入框，切换完成后输入法便跟着弹起。这里不监听全局 focus，也不
-    // 动输入值，只在切换后的短窗口内撤销这次“没有用户意图”的聚焦。
-    // 用户自己点输入框（pointerdown / touchstart）或在框内按键会先留下意图，
-    // 之后到达的 focus 一律放行，手动输入不受影响。
+    // 酒馆的 API 面板不是全屏的，下面会露出聊天输入框。切换过程中原生 select 收起、
+    // 表单显隐后，浏览器会把焦点交还给之前聚焦的控件；下面露出的 #send_textarea
+    // 或模型输入框一旦拿到焦点，输入法就跟着弹起。
+    // 这里只观察 #send_textarea 和三个模型输入框，不监听全局 focus，不动输入值，
+    // 只在切换后的短窗口内撤销这次“没有用户意图”的聚焦。
+    // 用户自己点这些控件（pointerdown / touchstart）或按 Tab 进入会先留下意图，
+    // 之后到达的 focus 一律放行，正常聊天 / 手动输入不受影响。
     const MODEL_INPUT_SELECTOR = '#custom_model_id, #generic_model_textgenerationwebui, #custom_model_textgenerationwebui';
+    const API_SWITCH_FOCUS_SELECTOR = MODEL_INPUT_SELECTOR + ', #send_textarea';
     const API_SWITCH_SELECTOR = '#main_api, #chat_completion_source, #textgen_type, #connection_profiles';
     const API_SWITCH_WINDOW_MS = 1500;
 
     let apiSwitchAt = 0;
-    let modelIntentAt = 0;
-    let apiModelGuardBound = false;
-    let apiModelBindAttempts = 0;
+    let switchIntentAt = 0;
+    let apiSwitchFocusGuardBound = false;
+    let apiSwitchFocusBindAttempts = 0;
 
-    function isModelInput(element) {
-        return element instanceof Element && element.matches(MODEL_INPUT_SELECTOR);
+    function isSwitchFocus(element) {
+        return element instanceof Element && element.matches(API_SWITCH_FOCUS_SELECTOR);
     }
 
     function isApiSwitchWindow(switchAt) {
@@ -358,40 +361,40 @@ export function install() {
             && performance.now() - switchAt <= API_SWITCH_WINDOW_MS;
     }
 
-    /** 记录用户确实碰过模型输入框；只有发生在本次切换之后的意图才放行。 */
-    function noteModelIntent() {
-        if (apiSwitchAt) modelIntentAt = performance.now();
+    /** 记录用户确实碰过聊天框 / 模型输入框；只有本次切换之后的意图才放行。 */
+    function noteSwitchIntent() {
+        if (apiSwitchAt) switchIntentAt = performance.now();
     }
 
-    function blurModelInput(input, switchAt) {
+    function blurSwitchFocus(element, switchAt) {
         if (!isEnabled) return;
         if (!isApiSwitchWindow(switchAt)) return;
-        if (modelIntentAt >= switchAt) return;
+        if (switchIntentAt >= switchAt) return;
         if (document.visibilityState !== 'visible') return;
         if (document.querySelector('dialog[open]')) return;
-        if (document.activeElement === input) input.blur();
+        if (document.activeElement === element) element.blur();
     }
 
     /** 同步 blur + 微任务 + 0ms 宏任务，和处理聊天加载 / 续写时一致。 */
-    function revertModelFocus(input, switchAt) {
-        blurModelInput(input, switchAt);
-        runMicrotask(() => blurModelInput(input, switchAt));
-        window.setTimeout(() => blurModelInput(input, switchAt), 0);
+    function revertSwitchFocus(element, switchAt) {
+        blurSwitchFocus(element, switchAt);
+        runMicrotask(() => blurSwitchFocus(element, switchAt));
+        window.setTimeout(() => blurSwitchFocus(element, switchAt), 0);
     }
 
-    function onModelInputFocus(event) {
+    function onSwitchFocus(event) {
         if (!isEnabled || !isApiSwitchWindow(apiSwitchAt)) return;
-        const input = event.target;
-        if (!isModelInput(input)) return;
-        // 用户在切换后自己点过输入框 / 按过键：这是正常输入，不抢焦点。
-        if (modelIntentAt >= apiSwitchAt) return;
-        revertModelFocus(input, apiSwitchAt);
+        const element = event.target;
+        if (!isSwitchFocus(element)) return;
+        // 用户在切换后自己点过聊天框 / 输入框或按过键：这是正常输入，不抢焦点。
+        if (switchIntentAt >= apiSwitchAt) return;
+        revertSwitchFocus(element, apiSwitchAt);
     }
 
     /**
      * 开始一次 API 方案切换观察窗口。
      * pointerdown 先开窗（覆盖原生 select 收起后把焦点还回来的情况），
-     * change 再重置窗口，并处理脚本切换时输入框本来就还聚焦着的情况。
+     * change 再重置窗口，并处理脚本切换时聊天框本来就还聚焦着的情况。
      * @param {{ blur?: boolean }} [options]
      */
     function noteApiSwitch({ blur = true } = {}) {
@@ -401,8 +404,8 @@ export function install() {
 
         if (!blur) return;
 
-        const input = document.activeElement;
-        if (isModelInput(input)) revertModelFocus(input, apiSwitchAt);
+        const element = document.activeElement;
+        if (isSwitchFocus(element)) revertSwitchFocus(element, apiSwitchAt);
     }
 
     function onApiSwitchChange(event) {
@@ -413,20 +416,20 @@ export function install() {
         noteApiSwitch({ blur: true });
     }
 
-    function bindApiModelGuard() {
-        if (apiModelGuardBound) return;
+    function bindApiSwitchFocusGuard() {
+        if (apiSwitchFocusGuardBound) return;
 
-        const inputs = document.querySelectorAll(MODEL_INPUT_SELECTOR);
-        if (!inputs.length) {
-            apiModelBindAttempts += 1;
-            if (apiModelBindAttempts < 40) window.setTimeout(bindApiModelGuard, 250);
+        const targets = document.querySelectorAll(API_SWITCH_FOCUS_SELECTOR);
+        if (!targets.length) {
+            apiSwitchFocusBindAttempts += 1;
+            if (apiSwitchFocusBindAttempts < 40) window.setTimeout(bindApiSwitchFocusGuard, 250);
             return;
         }
 
-        apiModelGuardBound = true;
+        apiSwitchFocusGuardBound = true;
 
-        // 只监听这几个模型输入框本身，不监听 document 的 focus/focusin。
-        inputs.forEach((input) => input.addEventListener('focus', onModelInputFocus, true));
+        // 只监听聊天框和三个模型输入框本身，不监听 document 的 focus/focusin。
+        targets.forEach((target) => target.addEventListener('focus', onSwitchFocus, true));
         // 连接配置下拉是扩展后插入的，这里用 change 委托只匹配几个固定控件。
         document.addEventListener('change', onApiSwitchChange, true);
     }
@@ -437,9 +440,10 @@ export function install() {
         const target = event.target;
         if (!(target instanceof Element)) return;
 
-        // 模型输入框：用户自己碰过 → 放行本次切换后的聚焦。
-        if (isModelInput(target)) {
-            noteModelIntent();
+        // 用户自己碰了聊天框 / 模型输入框，或点了发送 / 续写等焦点保持按钮：
+        // 这次切换后的聚焦属于正常操作，放行。
+        if (isSwitchFocus(target) || target.closest(FOCUS_KEEPING)) {
+            noteSwitchIntent();
         } else if (target.closest(API_SWITCH_SELECTOR)) {
             // 用户正在打开 API 方案下拉：先开窗，覆盖 picker 关闭时的焦点回填。
             noteApiSwitch({ blur: false });
@@ -456,10 +460,10 @@ export function install() {
         if (!isEnabled) return;
         if (apiSwitchAt) {
             const target = event.target;
-            // 方向键 / 回车只是在操作 API 方案下拉本身，不算“要输入模型名”；
-            // Tab 则可能正是用户要把焦点移进模型输入框，必须放行。
+            // 方向键 / 回车只是在操作 API 方案下拉本身，不算“要输入”；
+            // Tab 则可能正是用户要把焦点移进聊天框 / 模型输入框，必须放行。
             const fromSwitchSelect = target instanceof Element && target.closest(API_SWITCH_SELECTOR);
-            if (!fromSwitchSelect || event.key === 'Tab') modelIntentAt = performance.now();
+            if (!fromSwitchSelect || event.key === 'Tab') switchIntentAt = performance.now();
         }
         if (active) markIntent();
     };
@@ -472,7 +476,7 @@ export function install() {
 
     bindSearchGuard();
     bindContinueGuard();
-    bindApiModelGuard();
+    bindApiSwitchFocusGuard();
 
     let attempts = 0;
     const connect = () => {
