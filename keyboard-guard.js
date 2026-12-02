@@ -2,9 +2,10 @@
 /* ==================================================
    ST-Charta — 移动端键盘辅助（MVP）
    --------------------------------------------------
-   处理两条已确认路径：
+   处理三条已确认路径：
      1) getChat() 在 CHAT_LOADED 后约 200ms 自动聚焦 #send_textarea
      2) displayPastChats() 在聊天管理界面打开后约 200ms 自动聚焦 #select_chat_search
+     3) 点击续写后，输入栏焦点保持逻辑把焦点还给 #send_textarea
 
    目标：触摸设备上，用户没有主动操作输入框时，取消这次自动焦点。
    不拦截全局 focus/focusin，不修改输入值/选区/属性，不处理其他来源。
@@ -55,6 +56,20 @@ function isEditable(element) {
     return element.tagName === 'INPUT'
         || element.tagName === 'TEXTAREA'
         || element.tagName === 'SELECT';
+}
+
+/**
+ * 当前焦点是不是“用户正在输入”的文本控件。
+ * 不能直接用 isEditable：它把 <select> 也算进去。切换 API 连接配置后焦点常留在
+ * 连接配置下拉上，这时酒馆仍会重新加载聊天并自动聚焦 #send_textarea；若因为
+ * 下拉有焦点就跳过挂载，键盘辅助根本不会生效。
+ * @param {unknown} element
+ * @returns {boolean}
+ */
+function isTextEntry(element) {
+    if (!(element instanceof Element)) return false;
+    if (element.isContentEditable) return true;
+    return element.tagName === 'INPUT' || element.tagName === 'TEXTAREA';
 }
 
 export function install() {
@@ -108,9 +123,11 @@ export function install() {
         const textarea = document.querySelector(SEND_TEXTAREA);
         if (!(textarea instanceof HTMLElement)) return;
 
-        // 原生逻辑在 activeElement 已是可见输入框时会直接返回。
+        // 原生逻辑在 activeElement 已是文本输入框时会直接返回。
         // 这里同样跳过，避免把用户已有的焦点误判成自动焦点。
-        if (isEditable(document.activeElement)) return;
+        // 但 <select> 不算：切换 API 连接配置后焦点还在下拉上，酒馆仍会重载聊天并
+        // 自动聚焦 #send_textarea，此时必须继续挂载，否则键盘会再次弹起。
+        if (isTextEntry(document.activeElement)) return;
 
         const token = ++generation;
         // 只有“脚本 click 紧接着的 focus”才允许拦截；用户点击会先被标记为 userIntent。
@@ -333,139 +350,20 @@ export function install() {
         }, true);
     }
 
-    // ---------- API 方案切换的焦点抑制 ----------
-    // 触发路径：切换主 API / 聊天补全来源 / 文本补全类型（以及 API 连接配置）时，
-    // 酒馆的 API 面板不是全屏的，下面会露出聊天输入框。切换过程中原生 select 收起、
-    // 表单显隐后，浏览器会把焦点交还给之前聚焦的控件；下面露出的 #send_textarea
-    // 或模型输入框一旦拿到焦点，输入法就跟着弹起。
-    // 这里只观察 #send_textarea 和三个模型输入框，不监听全局 focus，不动输入值，
-    // 只在切换后的短窗口内撤销这次“没有用户意图”的聚焦。
-    // 用户自己点这些控件（pointerdown / touchstart）或按 Tab 进入会先留下意图，
-    // 之后到达的 focus 一律放行，正常聊天 / 手动输入不受影响。
-    const MODEL_INPUT_SELECTOR = '#custom_model_id, #generic_model_textgenerationwebui, #custom_model_textgenerationwebui';
-    const API_SWITCH_FOCUS_SELECTOR = MODEL_INPUT_SELECTOR + ', #send_textarea';
-    const API_SWITCH_SELECTOR = '#main_api, #chat_completion_source, #textgen_type, #connection_profiles';
-    const API_SWITCH_WINDOW_MS = 1500;
-
-    let apiSwitchAt = 0;
-    let switchIntentAt = 0;
-    let apiSwitchFocusGuardBound = false;
-    let apiSwitchFocusBindAttempts = 0;
-
-    function isSwitchFocus(element) {
-        return element instanceof Element && element.matches(API_SWITCH_FOCUS_SELECTOR);
-    }
-
-    function isApiSwitchWindow(switchAt) {
-        return apiSwitchAt === switchAt
-            && performance.now() - switchAt <= API_SWITCH_WINDOW_MS;
-    }
-
-    /** 记录用户确实碰过聊天框 / 模型输入框；只有本次切换之后的意图才放行。 */
-    function noteSwitchIntent() {
-        if (apiSwitchAt) switchIntentAt = performance.now();
-    }
-
-    function blurSwitchFocus(element, switchAt) {
-        if (!isEnabled) return;
-        if (!isApiSwitchWindow(switchAt)) return;
-        if (switchIntentAt >= switchAt) return;
-        if (document.visibilityState !== 'visible') return;
-        if (document.querySelector('dialog[open]')) return;
-        if (document.activeElement === element) element.blur();
-    }
-
-    /** 同步 blur + 微任务 + 0ms 宏任务，和处理聊天加载 / 续写时一致。 */
-    function revertSwitchFocus(element, switchAt) {
-        blurSwitchFocus(element, switchAt);
-        runMicrotask(() => blurSwitchFocus(element, switchAt));
-        window.setTimeout(() => blurSwitchFocus(element, switchAt), 0);
-    }
-
-    function onSwitchFocus(event) {
-        if (!isEnabled || !isApiSwitchWindow(apiSwitchAt)) return;
-        const element = event.target;
-        if (!isSwitchFocus(element)) return;
-        // 用户在切换后自己点过聊天框 / 输入框或按过键：这是正常输入，不抢焦点。
-        if (switchIntentAt >= apiSwitchAt) return;
-        revertSwitchFocus(element, apiSwitchAt);
-    }
-
-    /**
-     * 开始一次 API 方案切换观察窗口。
-     * pointerdown 先开窗（覆盖原生 select 收起后把焦点还回来的情况），
-     * change 再重置窗口，并处理脚本切换时聊天框本来就还聚焦着的情况。
-     * @param {{ blur?: boolean }} [options]
-     */
-    function noteApiSwitch({ blur = true } = {}) {
-        if (!isEnabled) return;
-
-        apiSwitchAt = performance.now();
-
-        if (!blur) return;
-
-        const element = document.activeElement;
-        if (isSwitchFocus(element)) revertSwitchFocus(element, apiSwitchAt);
-    }
-
-    function onApiSwitchChange(event) {
-        if (!isEnabled) return;
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        if (!target.matches(API_SWITCH_SELECTOR)) return;
-        noteApiSwitch({ blur: true });
-    }
-
-    function bindApiSwitchFocusGuard() {
-        if (apiSwitchFocusGuardBound) return;
-
-        const targets = document.querySelectorAll(API_SWITCH_FOCUS_SELECTOR);
-        if (!targets.length) {
-            apiSwitchFocusBindAttempts += 1;
-            if (apiSwitchFocusBindAttempts < 40) window.setTimeout(bindApiSwitchFocusGuard, 250);
-            return;
-        }
-
-        apiSwitchFocusGuardBound = true;
-
-        // 只监听聊天框和三个模型输入框本身，不监听 document 的 focus/focusin。
-        targets.forEach((target) => target.addEventListener('focus', onSwitchFocus, true));
-        // 连接配置下拉是扩展后插入的，这里用 change 委托只匹配几个固定控件。
-        document.addEventListener('change', onApiSwitchChange, true);
-    }
-
     // 只记录“用户主动输入”的证据；不 preventDefault，不改变焦点。
     const pointerIntent = (event) => {
-        if (!isEnabled) return;
+        if (!isEnabled || !active) return;
         const target = event.target;
         if (!(target instanceof Element)) return;
 
-        // 用户自己碰了聊天框 / 模型输入框，或点了发送 / 续写等焦点保持按钮：
-        // 这次切换后的聚焦属于正常操作，放行。
-        if (isSwitchFocus(target) || target.closest(FOCUS_KEEPING)) {
-            noteSwitchIntent();
-        } else if (target.closest(API_SWITCH_SELECTOR)) {
-            // 用户正在打开 API 方案下拉：先开窗，覆盖 picker 关闭时的焦点回填。
-            noteApiSwitch({ blur: false });
-        }
-
-        if (!active) return;
         if (isEditable(target) || target.closest(FOCUS_KEEPING)) {
             markIntent();
         }
     };
 
     // 键盘/输入法说明用户正在操作，直接取消本次抑制。
-    const typingIntent = (event) => {
-        if (!isEnabled) return;
-        if (apiSwitchAt) {
-            const target = event.target;
-            // 方向键 / 回车只是在操作 API 方案下拉本身，不算“要输入”；
-            // Tab 则可能正是用户要把焦点移进聊天框 / 模型输入框，必须放行。
-            const fromSwitchSelect = target instanceof Element && target.closest(API_SWITCH_SELECTOR);
-            if (!fromSwitchSelect || event.key === 'Tab') switchIntentAt = performance.now();
-        }
-        if (active) markIntent();
+    const typingIntent = () => {
+        if (isEnabled && active) markIntent();
     };
 
     document.addEventListener('pointerdown', pointerIntent, true);
@@ -476,7 +374,6 @@ export function install() {
 
     bindSearchGuard();
     bindContinueGuard();
-    bindApiSwitchFocusGuard();
 
     let attempts = 0;
     const connect = () => {
