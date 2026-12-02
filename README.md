@@ -124,24 +124,27 @@ public/scripts/extensions/third-party/ST-Charta/
 
 ## 移动端键盘辅助（keyboard-guard.js）
 
-一个独立的纯前端小模块，只在触摸设备上安装（`navigator.maxTouchPoints > 0` 或 `(pointer: coarse)`），用来避免酒馆原生代码在用户没有主动点输入框时自动唤醒软键盘。它覆盖三条已确认的原生自动聚焦路径：
+一个独立的纯前端小模块，只在触摸设备上安装（`navigator.maxTouchPoints > 0` 或 `(pointer: coarse)`），用来避免酒馆原生代码在用户没有主动点输入框时自动唤醒软键盘。它处理四条焦点路径：
 
 1. `getChat()` 在 `CHAT_LOADED` 事件后约 200ms 对 `#send_textarea` 执行 `.trigger('click').trigger('focus')`；
 2. 输入栏焦点保持逻辑：点击发送 / 续写 / 重 roll / 扮演后，如果输入框曾被聚焦过（`S_TAPreviouslyFocused`），会把焦点还给 `#send_textarea`；
-3. `displayPastChats()` 在聊天管理界面打开后约 200ms 对 `#select_chat_search` 做同样的动作。
+3. `displayPastChats()` 在聊天管理界面打开后约 200ms 对 `#select_chat_search` 做同样的动作；
+4. 切换 API 方案（主 API、聊天补全来源、文本补全类型、API 连接配置）时，模型表单会被隐藏 / 重建，部分移动端浏览器会把焦点交还给「当前模型」输入框（`#custom_model_id`、`#generic_model_textgenerationwebui`、`#custom_model_textgenerationwebui`），导致切换后键盘弹起。
 
 ### 做法
 
 - 聊天加载：`CHAT_LOADED` 时只给 `#send_textarea` **元素本身**挂一个 1200ms 观察窗口；不监听文档级 `focus`/`focusin`，不修改输入值、选区或属性。捕获原生那次脚本 click（jQuery `.trigger('click')` 最终调用原生 `click()`，其 `isTrusted` 为 `false`）后，按“focus 事件里同步 `blur()` → 同一任务微任务再确认一次 → 0ms 宏任务兜底”三层收尾。前三层都发生在同一个任务内，早于定时器 / 布局 / 绘制，绝大多数设备在输入法真正显示前就已撤销；即使某一层被浏览器忽略，后面的兜底仍会执行，键盘不会留在屏幕上。
 - 续写：点击 `#option_continue` / `#mes_continue`（包括 Alt+Enter 和按钮转发的脚本点击）后 800ms 内，如果出现的聚焦来自“焦点保持”而不是用户点输入框，就同样按三层 `blur()` 撤销，避免手机上续写后又弹键盘。
+- API 方案切换：在 `#main_api`、`#chat_completion_source`、`#textgen_type`、`#connection_profiles` 上开一个 1500ms 观察窗口；窗口内如果三个「当前模型」输入框**自己**获得焦点，而用户没有在切换后点过它，就按同样的三层 `blur()` 撤销。用户自己点输入框（`pointerdown` / `touchstart`）或在框内按键会先留下意图，之后的 focus 一律放行，手动输入模型名不受影响；只监听这三个输入框本身，不拦截其他输入框的 focus。
 - 所有抑制都要求窗口内没有任何用户意图：触摸 / 点击过输入框或可编辑元素、按过键都会直接放行。真实用户点击 `#send_textarea` 是 trusted click，直接走放行分支，不会被 blur。
 - 聊天管理搜索框走另一套监听：挂在弹窗容器 `#select_chat_popup` 上，带 1000ms 意图窗口，只在脚本 click 时 blur，真实点击一律放行。
 
 ### 边界
 
-- 覆盖聊天加载自动聚焦、续写按钮的焦点保持、聊天管理搜索框三条路径；发送 / 重 roll / 扮演的焦点保持仍保持原生行为，其他脚本主动调用 `focus()` 的场景不在拦截范围内。
+- 覆盖聊天加载自动聚焦、续写按钮的焦点保持、聊天管理搜索框、API 方案切换时的模型输入框回焦四条路径；发送 / 重 roll / 扮演的焦点保持仍保持原生行为，其他脚本主动调用 `focus()` 的场景不在拦截范围内。
 - 触摸设备专用；桌面端完全不安装，输入栏焦点保持行为原样。
 - 真实用户点击聊天输入框、发送按钮、快捷键聚焦都保持原生行为。
+- API 方案切换只处理三个「当前模型」输入框；用户切换后主动点击它们、手动输入模型名、选择下拉里的模型都保持原生行为。
 - 非触摸设备不安装；同时接鼠标的触摸屏笔记本保持桌面行为。
 - 不修改 SillyTavern 原生代码，也不依赖酒馆内部变量，只用 `SillyTavern.getContext()` 的 `eventSource` / `eventTypes`。
 
@@ -168,7 +171,7 @@ public/scripts/extensions/third-party/ST-Charta/
 4. **重命名**：列表菜单的「重命名」只改显示名；要同时改「标题」请进编辑视图用原生铅笔按钮。
 5. **角色改名 / 连接**：角色改名后，本扩展会把所有人设里指向旧头像的连接改到新头像；打开面板时也会清理已删除角色 / 群组的失效连接。原生右列改描述、名字、标题、默认 / 角色 / 聊天连接后，列表会自动刷新，不用按 F5。
 6. 依赖原生 `#user_avatar_block .avatar-container` 的点击委托；若酒馆未来改成其它选中入口，会自动走 slash 命令回退，但会多一次 toast。
-7. 移动端键盘辅助覆盖三条原生自动聚焦路径（聊天加载后的 `#send_textarea`、续写按钮触发的焦点保持、聊天管理界面的 `#select_chat_search`）；发送 / 重 roll / 扮演的焦点保持仍保持原生行为，其他脚本主动调用 `focus()` 的场景不在拦截范围内。
+7. 移动端键盘辅助覆盖四条原生 / 浏览器焦点路径（聊天加载后的 `#send_textarea`、续写按钮触发的焦点保持、聊天管理界面的 `#select_chat_search`、API 方案切换后模型输入框的回焦）；发送 / 重 roll / 扮演的焦点保持仍保持原生行为，其他脚本主动调用 `focus()` 的场景不在拦截范围内。
 8. **角色列表仍用原生分页**：行式列表只改原生角色卡片的呈现，标签筛选 / 搜索 / 排序 / 分页仍用原生逻辑；标签和群组筛选改成两段点击，文件夹行隐藏，但群组行保留原生样式与点击行为。
 9. **角色星标 / 当前角色置顶**：`★` 写入 `data.extensions.fav`；当前角色（或当前群组）和星标行都只在**当前页内**用 CSS 提到最前，不改变原生排序与分页数据。跨页时仍受原生分页影响。
 10. **角色顶部区域被替换**：开启后原生「锁定 / 列表 / 热换 / 当前角色」区隐藏，换成可点击的「角色设定管理」标题（点击返回列表）；锁定与热换入口暂时不可见（数据不动）。
