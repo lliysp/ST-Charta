@@ -994,6 +994,7 @@ body.charta-on.charta-char-on #charta-char-current {
     border-left: 3px solid var(--SmartThemeQuoteColor);
     border-radius: 12px;
     background: color-mix(in srgb, var(--SmartThemeQuoteColor) 12%, var(--SmartThemeBlurTintColor));
+    cursor: pointer;
 }
 
 /* 没有有效当前角色（例如群聊）时整块隐藏，只留标题行的「—」，不显示错误角色。 */

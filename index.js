@@ -1923,6 +1923,32 @@
         // 按钮永远操作卡片此刻显示的角色，切换后不需要重建 DOM。
         card.append(avatar, body, buildCharActions(() => currentCardId));
 
+        // 头像打开当前角色的原生「管理聊天文件」；其余非按钮区域进入当前角色编辑页。
+        // 当前卡片只代表酒馆此刻的当前角色，所以这里不会触发切换。
+        // 四个按钮自己会 stopPropagation，这里再按容器判断一次，避免按钮和卡片事件互相触发。
+        card.addEventListener('click', (event) => {
+            if (settings.charOrganizerEnabled !== true) return;
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            if (target.closest('.' + CHAR_ACTIONS_CLASS)) return;
+
+            const id = currentCardId;
+            if (!id) return;
+
+            if (target.closest('.charta-char-current-avatar')) {
+                event.preventDefault();
+                event.stopPropagation();
+                // 切换动画期间卡片可能仍显示旧角色；不是原生当前角色时不要借机切换。
+                if (!isCharCurrent(id)) return;
+                openCharChatManager(id).catch((error) => console.warn(LOG, error));
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            openCharEditor(id).catch((error) => console.warn(LOG, error));
+        });
+
         // 放在列表工具栏之上、标题之下：编辑页 / 群组页不显示这一块。
         block.insertBefore(card, byId('charListFixedTop') || block.firstChild);
 
@@ -2103,13 +2129,24 @@
             if (settings.charOrganizerEnabled !== true) return;
 
             const target = event.target;
-            if (target instanceof Element && target.closest('.' + CHAR_ACTIONS_CLASS)) return;
+            if (!(target instanceof Element)) return;
+            if (target.closest('.' + CHAR_ACTIONS_CLASS)) return;
 
             const root = charListRoot();
             if (root?.classList.contains('bulk_select') || root?.classList.contains('group_overlay_mode_select')) {
                 return;
             }
 
+            // 头像：打开该角色的原生「管理聊天文件」。只监听 click，不碰 touchstart / touchmove，
+            // 避免移动端轻滑列表时被当成点按。
+            if (target.closest('.avatar')) {
+                event.preventDefault();
+                event.stopPropagation();
+                openCharChatManager(id).catch((error) => console.warn(LOG, error));
+                return;
+            }
+
+            // 除头像和右侧按钮外，整行（名字 / 标签 / 留白）都进入编辑页。
             event.preventDefault();
             event.stopPropagation();
             openCharEditor(id).catch((error) => console.warn(LOG, error));
@@ -2500,6 +2537,40 @@
                 listBlock?.style.removeProperty('transition');
             }
         }, 150);
+    }
+
+    /**
+     * 打开角色对应的原生「管理聊天文件」。
+     * 原生 chat-manager / displayPastChats 只读取 this_chid，不能直接指定角色；
+     * 非当前角色先用原生切换把它变成当前角色，再交给原生 /chat-manager，避免自建聊天列表。
+     */
+    let openingCharChatManager = false;
+
+    async function openCharChatManager(id) {
+        if (settings.charOrganizerEnabled !== true) return;
+        if (openingCharChatManager) return;
+
+        const ctx = getCtx();
+        const character = getCharEntry(id, ctx);
+        if (!ctx || !character) return;
+
+        openingCharChatManager = true;
+        try {
+            closeMenus();
+
+            if (!isCharCurrent(id, ctx)) {
+                await switchToChar(id);
+                // 生成中 / 保存中时原生会拒绝切换，此时不能打开，否则会管理到错误的角色。
+                if (!isCharCurrent(id)) {
+                    toast('未能切换到该角色，聊天文件管理没有打开。', '角色界面整理', 'warning');
+                    return;
+                }
+            }
+
+            await runCommand('/chat-manager');
+        } finally {
+            openingCharChatManager = false;
+        }
     }
 
     async function toggleCharFavorite(id) {
@@ -3028,6 +3099,38 @@
             'rm_button_group_chats',
             'rm_button_selected_ch',
         ].forEach((id) => byId(id)?.addEventListener('click', () => exitCharPeek()));
+
+        // 从聊天界面点右侧「角色管理」抽屉图标时，原生会恢复上一次的菜单（可能是角色编辑页）。
+        // 在抽屉打开前先把菜单切回角色列表，保证进入的是 Character Organizer 首页，且不会闪一下编辑页。
+        document.addEventListener('click', (event) => {
+            if (settings.charOrganizerEnabled !== true) return;
+            if (!event.isTrusted) return;
+
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            if (!target.closest('#unimportantYes, #rightNavDrawerIcon')) return;
+
+            const panel = charPanelHost();
+            if (!panel || panel.classList.contains('openDrawer')) return;
+            byId('rm_button_characters')?.click();
+        }, true);
+
+        // 原生「管理聊天文件」是覆盖层，右上角 × 不在角色管理抽屉里。
+        // 原生抽屉的自动关闭监听挂在 <html> 的 mousedown / touchstart 上，会在 × 的 click
+        // 之前先把角色管理抽屉关掉。这里只挡住这个关闭按钮的按下事件；原生 × 的关闭流程
+        // 照常执行，覆盖层消失后仍停留在打开的角色管理列表。
+        const chatManagerCross = byId('select_chat_cross');
+        if (chatManagerCross && chatManagerCross.dataset.chartaKeepDrawer !== '1') {
+            chatManagerCross.dataset.chartaKeepDrawer = '1';
+            const keepCharDrawer = (event) => {
+                if (settings.charOrganizerEnabled !== true) return;
+                const panel = charPanelHost();
+                if (!panel || !panel.classList.contains('openDrawer')) return;
+                event.stopPropagation();
+            };
+            chatManagerCross.addEventListener('mousedown', keepCharDrawer);
+            chatManagerCross.addEventListener('touchstart', keepCharDrawer, { passive: true });
+        }
 
         decorateAllCharRows();
         return true;
